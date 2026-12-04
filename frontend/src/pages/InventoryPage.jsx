@@ -56,7 +56,12 @@ function getStatusBadge(status) {
   }
 }
 
-export default function InventoryPage({ onNavigateToTab, targetItemId = null, dispatchKey = null }) {
+export default function InventoryPage({
+  onNavigateToTab,
+  targetItemId = null,
+  targetStatus = null,
+  dispatchKey = null
+}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,18 +102,24 @@ export default function InventoryPage({ onNavigateToTab, targetItemId = null, di
     loadItems();
   }, [loadItems]);
 
-  // Open item modal once if targeted by notification
+  // Open item modal and/or apply status filter once if targeted by deep link or notification
   useEffect(() => {
     if (!dispatchKey || handledItemDispatchRef.current === dispatchKey) return;
     if (loading) return;
+
+    handledItemDispatchRef.current = dispatchKey;
+
+    if (targetStatus && ['all', 'available', 'handover', 'reunited', 'disputed'].includes(targetStatus)) {
+      setStatusFilter(targetStatus);
+    }
+
     if (targetItemId && items.length > 0) {
-      handledItemDispatchRef.current = dispatchKey;
       const match = items.find((it) => it.id === targetItemId);
       if (match) {
         setSelectedItemForDetail(match);
       }
     }
-  }, [dispatchKey, targetItemId, items, loading]);
+  }, [dispatchKey, targetItemId, targetStatus, items, loading]);
 
   // Counts per status category
   const statusCounts = useMemo(() => {

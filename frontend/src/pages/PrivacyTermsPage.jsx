@@ -1,13 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import ScrollReveal from '../components/ScrollReveal';
 import {
-  ArrowLeft,
-  Copy,
-  Check
+  ArrowLeft
 } from 'lucide-react';
 
 export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack }) {
-  const [copied, setCopied] = useState(false);
   const [showSubNav, setShowSubNav] = useState(true);
   const lastScrollY = useRef(0);
 
@@ -57,12 +54,6 @@ export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack 
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Top Action Header (Smoothly auto-hides on scroll, reappears on scroll up) */}
@@ -83,28 +74,6 @@ export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack 
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
             <span>Return to Platform</span>
           </button>
-
-          {/* Quick Page Utilities */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition cursor-pointer active:scale-95"
-              title="Copy link to page"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-emerald-700 dark:text-emerald-300 font-semibold">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Link</span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
       </div>
 

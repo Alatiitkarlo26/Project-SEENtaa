@@ -22,6 +22,7 @@ function MainContent() {
   const [policyInitialTab, setPolicyInitialTab] = useState('terms');
   const [inventoryTargetOptions, setInventoryTargetOptions] = useState({
     targetItemId: null,
+    targetStatus: null,
     dispatchKey: null
   });
   const [activityOptions, setActivityOptions] = useState({
@@ -33,15 +34,92 @@ function MainContent() {
     action: null,
     dispatchKey: null
   });
+  const [adminOptions, setAdminOptions] = useState({
+    initialTab: null,
+    targetDisputeId: null,
+    dispatchKey: null
+  });
+
+  // Parse path, hash, and query string for email & external deep links
+  const parseDeepLinkFromLocation = () => {
+    const pathname = window.location.pathname.toLowerCase();
+    const rawHash = window.location.hash.replace(/^#\/?/, '');
+    const [rawHashRoute = '', hashQuery = ''] = rawHash.split('?');
+    const hashRoute = rawHashRoute.toLowerCase();
+
+    const params = new URLSearchParams(window.location.search);
+    if (hashQuery) {
+      const hashParams = new URLSearchParams(hashQuery);
+      hashParams.forEach((value, key) => {
+        if (!params.has(key)) params.set(key, value);
+      });
+    }
+
+    if (pathname.includes('/admin') || hashRoute === 'admin') {
+      return {
+        tab: 'admin-dashboard',
+        adminTab: params.get('tab') || null,
+        targetDisputeId: params.get('disputeId') || null
+      };
+    }
+
+    if (pathname.includes('/inventory') || hashRoute === 'inventory') {
+      return {
+        tab: 'inventory',
+        targetItemId: params.get('itemId') || null,
+        targetStatus: params.get('status') || null
+      };
+    }
+
+    if (
+      pathname.includes('/activity') ||
+      pathname.includes('/campus-activity') ||
+      hashRoute === 'activity' ||
+      hashRoute === 'campus-activity'
+    ) {
+      return {
+        tab: 'campus-activity',
+        subTab: params.get('subTab') || 'claims-meetups',
+        targetClaimId: params.get('claimId') || null,
+        targetTxId: params.get('txId') || null,
+        targetReportId: params.get('reportId') || null,
+        targetPostId: params.get('postId') || null,
+        action: params.get('action') || null
+      };
+    }
+
+    if (pathname === '/404' || hashRoute === '404' || hashRoute === 'not-found') {
+      return { tab: 'not-found' };
+    }
+
+    if (
+      pathname.includes('/privacy') ||
+      pathname.includes('/terms') ||
+      hashRoute === 'privacy' ||
+      hashRoute === 'terms'
+    ) {
+      return {
+        tab: 'privacy-terms',
+        policyTab: pathname.includes('/privacy') || hashRoute === 'privacy' ? 'privacy' : 'terms'
+      };
+    }
+
+    if (pathname.includes('/about') || hashRoute === 'about' || hashRoute === 'about-us') {
+      return { tab: 'about-us' };
+    }
+
+    return null;
+  };
 
   // Navigation dispatcher with optional payload/subtab
   const handleNavigate = (tab, options = 'terms') => {
     if (tab === 'privacy-terms') {
       setPolicyInitialTab(typeof options === 'string' ? options : 'terms');
     } else if (tab === 'inventory') {
-      const targetId = typeof options === 'object' && options ? options.targetItemId : null;
+      const opts = typeof options === 'object' && options ? options : {};
       setInventoryTargetOptions({
-        targetItemId: targetId || null,
+        targetItemId: opts.targetItemId || null,
+        targetStatus: opts.targetStatus || null,
         dispatchKey: Date.now() + Math.random()
       });
     } else if (tab === 'campus-activity') {
@@ -53,6 +131,13 @@ function MainContent() {
         targetReportId: opts.targetReportId || null,
         targetPostId: opts.targetPostId || null,
         action: opts.action || null,
+        dispatchKey: Date.now() + Math.random()
+      });
+    } else if (tab === 'admin-dashboard') {
+      const opts = typeof options === 'object' && options ? options : {};
+      setAdminOptions({
+        initialTab: opts.initialTab || null,
+        targetDisputeId: opts.targetDisputeId || null,
         dispatchKey: Date.now() + Math.random()
       });
     }
@@ -73,24 +158,63 @@ function MainContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Support direct route & hash navigation (e.g. /admin, #admin, #activity, #campus-activity, #privacy, #terms, #inventory)
+  const applyDeepLink = (deepLink) => {
+    if (!deepLink) return false;
+    const newDispatchKey = Date.now() + Math.random();
+
+    if (deepLink.tab === 'admin-dashboard') {
+      setAdminOptions({
+        initialTab: deepLink.adminTab,
+        targetDisputeId: deepLink.targetDisputeId,
+        dispatchKey: newDispatchKey
+      });
+      setActiveTab('admin-dashboard');
+      return true;
+    }
+
+    if (deepLink.tab === 'inventory') {
+      setInventoryTargetOptions({
+        targetItemId: deepLink.targetItemId,
+        targetStatus: deepLink.targetStatus,
+        dispatchKey: newDispatchKey
+      });
+      setActiveTab('inventory');
+      return true;
+    }
+
+    if (deepLink.tab === 'campus-activity') {
+      setActivityOptions({
+        subTab: deepLink.subTab,
+        targetClaimId: deepLink.targetClaimId,
+        targetTxId: deepLink.targetTxId,
+        targetReportId: deepLink.targetReportId,
+        targetPostId: deepLink.targetPostId,
+        action: deepLink.action,
+        dispatchKey: newDispatchKey
+      });
+      setActiveTab('campus-activity');
+      return true;
+    }
+
+    if (deepLink.tab === 'privacy-terms') {
+      setPolicyInitialTab(deepLink.policyTab || 'terms');
+      setActiveTab('privacy-terms');
+      return true;
+    }
+
+    if (deepLink.tab === 'not-found' || deepLink.tab === 'about-us') {
+      setActiveTab(deepLink.tab);
+      return true;
+    }
+
+    return false;
+  };
+
+  // Support direct route, query parameter, & hash navigation (e.g. /admin?tab=disputes, /activity?action=chat&claimId=..., /inventory?itemId=...)
   useEffect(() => {
     const handleLocation = () => {
-      const pathname = window.location.pathname.toLowerCase();
-      const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-      if (pathname.includes('/admin') || hash === 'admin' || hash === '/admin') {
-        setActiveTab('admin-dashboard');
-      } else if (pathname.includes('/inventory') || hash === 'inventory') {
-        setActiveTab('inventory');
-      } else if (hash === 'activity' || hash === 'campus-activity') {
-        setActiveTab('campus-activity');
-      } else if (hash === '404' || hash === 'not-found') {
-        setActiveTab('not-found');
-      } else if (hash === 'privacy' || hash === 'terms') {
-        handleNavigate('privacy-terms', hash);
-      } else if (hash === 'about' || hash === 'about-us') {
-        setActiveTab('about-us');
-      }
+      const deepLink = parseDeepLinkFromLocation();
+      applyDeepLink(deepLink);
     };
     handleLocation();
     window.addEventListener('hashchange', handleLocation);
@@ -113,6 +237,11 @@ function MainContent() {
         defaultView="login"
         isAdminInitial={isAdminRoute}
         onAuthSuccess={(loggedUser) => {
+          const deepLink = parseDeepLinkFromLocation();
+          if (deepLink && (deepLink.tab !== 'admin-dashboard' || loggedUser.role === 'admin')) {
+            applyDeepLink(deepLink);
+            return;
+          }
           setActiveTab(loggedUser.role === 'admin' ? 'admin-dashboard' : 'student-dashboard');
           if (loggedUser.role === 'admin') {
             window.history.replaceState(null, '', '/admin');
@@ -158,12 +287,17 @@ function MainContent() {
           <InventoryPage
             onNavigateToTab={handleNavigate}
             targetItemId={inventoryTargetOptions.targetItemId}
+            targetStatus={inventoryTargetOptions.targetStatus}
             dispatchKey={inventoryTargetOptions.dispatchKey}
           />
         )}
 
         {currentTab === 'admin-dashboard' && (
-          <AdminDashboardPage />
+          <AdminDashboardPage
+            initialTab={adminOptions.initialTab}
+            targetDisputeId={adminOptions.targetDisputeId}
+            dispatchKey={adminOptions.dispatchKey}
+          />
         )}
 
         {currentTab === 'about-us' && (

@@ -385,6 +385,62 @@ app.get('/api/status', async (req, res) => {
   });
 });
 
+function buildMinimalEmailHtml({ title, innerHtml, showAutoNote = false }) {
+  return `
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>${title}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f4f4f5; padding: 28px 12px;">
+    <tr>
+      <td align="center">
+        <!-- Main Card Container -->
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 14px; overflow: hidden;">
+          <!-- Header (Minimal White) -->
+          <tr>
+            <td style="border-top: 3px solid #800000; background-color: #ffffff; border-bottom: 1px solid #f0f0f0; padding: 20px 26px 16px 26px; text-align: left;">
+              <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 20px; line-height: 1.1; color: #111111; letter-spacing: -0.4px;">
+                <strong style="font-weight: 900;">SEEN</strong><span style="font-weight: 400;">ta</span>
+              </div>
+              <div style="color: #737373; font-size: 11px; font-weight: 500; margin-top: 4px;">
+                PUP Bi&ntilde;an Campus &middot; Peer to Peer Lost &amp; Found
+              </div>
+            </td>
+          </tr>
+
+          <!-- Body Content -->
+          <tr>
+            <td style="padding: 26px 26px 22px 26px; text-align: left;">
+              ${innerHtml}
+              ${showAutoNote ? `
+              <p style="margin: 22px 0 0 0; font-size: 11px; color: #a3a3a3; line-height: 1.5; border-top: 1px solid #f0f0f0; padding-top: 12px;">
+                This is an automated notification from SEENta. For safety, always complete item handoffs at official Campus Safe-Exchange Zones.
+              </p>` : ''}
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #fafafa; border-top: 1px solid #f0f0f0; padding: 14px 26px; text-align: center;">
+              <p style="margin: 0; font-size: 10.5px; color: #737373; line-height: 1.5;">
+                Polytechnic University of the Philippines<br/>
+                Bi&ntilde;an Campus &middot; Zapote, Bi&ntilde;an City, Laguna
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+}
+
 app.post('/api/send-otp', async (req, res) => {
   const { email, otp, recipientName } = req.body;
 
@@ -420,109 +476,59 @@ app.post('/api/send-otp', async (req, res) => {
   const textBody = [
     `Mabuhay, ${recipientName || 'Iskolar'}!`,
     '',
-    `Your 6-digit verification code for Project SEENta is: ${otp}`,
+    `Your 6-digit verification code for SEENta is: ${otp}`,
     '',
     'This code is valid for 5 minutes. Never share this code with anyone.',
     '',
     'If you did not request this registration, please disregard this email or report to the Campus Security Office.',
     '',
-    'Politeknikong Unibersidad ng Pilipinas — Sangay ng Biñan',
-    'Official Peer-to-Peer Lost & Found Clearinghouse'
+    'Polytechnic University of the Philippines',
+    'Biñan Campus · Peer to Peer Lost & Found'
   ].join('\n');
 
-  // 4. Outlook Word-rendering engine table-based layout
-  const htmlBody = `
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>SEENta Verification Code</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f1f5f9; padding: 24px 12px;">
-    <tr>
-      <td align="center">
-        <!-- Main Card Container -->
-        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-          
-          <!-- Header Banner -->
-          <tr>
-            <td style="background-color: #800000; padding: 18px 24px; text-align: left;">
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
-                <tr>
-                  <td width="42" valign="middle">
-                    <div style="background-color: #ffffff; color: #800000; font-weight: 900; font-size: 16px; border-radius: 8px; width: 36px; height: 36px; line-height: 36px; text-align: center; font-family: monospace;">
-                      ST
-                    </div>
-                  </td>
-                  <td valign="middle" style="padding-left: 12px;">
-                    <div style="color: #ffffff; font-size: 16px; font-weight: 800; letter-spacing: 0.5px;">Project SEENta</div>
-                    <div style="color: #fef08a; font-size: 11px; font-weight: 500;">PUP Biñan Campus • P2P Lost &amp; Found</div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+  // 4. Outlook Word-rendering engine table-based layout (Minimal White)
+  const htmlBody = buildMinimalEmailHtml({
+    title: 'SEENta Verification Code',
+    showAutoNote: false,
+    innerHtml: `
+      <p style="margin: 0 0 10px 0; font-size: 14.5px; color: #171717; font-weight: 600;">
+        Mabuhay, ${recipientName || 'Iskolar'}!
+      </p>
+      <p style="margin: 0 0 20px 0; font-size: 13.5px; line-height: 1.6; color: #525252;">
+        You are verifying your account for the <strong style="color: #171717;">SEENta Peer to Peer Lost and Found Management System</strong>. Please enter the single-use verification code below:
+      </p>
 
-          <!-- Body Content -->
-          <tr>
-            <td style="padding: 28px 24px 20px 24px; text-align: left;">
-              <p style="margin: 0 0 12px 0; font-size: 15px; color: #1e293b; font-weight: 600;">
-                Mabuhay, ${recipientName || 'Iskolar'}!
-              </p>
-              <p style="margin: 0 0 20px 0; font-size: 13px; line-height: 1.6; color: #475569;">
-                You are verifying your account for the <strong>Project SEENta Peer-to-Peer Lost and Found Management System</strong>. Please enter the single-use verification code below:
-              </p>
+      <!-- OTP Code Display Box -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 20px 0; background-color: #fafafa; border: 1px solid #e5e5e5; border-radius: 12px;">
+        <tr>
+          <td align="center" style="padding: 22px 16px;">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #737373; margin-bottom: 8px;">
+              Single-Use Security Code
+            </div>
+            <div style="font-size: 34px; font-weight: 800; letter-spacing: 10px; color: #800000; font-family: 'Courier New', Courier, monospace; padding-left: 10px;">
+              ${otp}
+            </div>
+            <div style="font-size: 11px; color: #737373; margin-top: 8px;">
+              Valid for <strong style="color: #171717;">5 minutes</strong> &middot; Single use only
+            </div>
+          </td>
+        </tr>
+      </table>
 
-              <!-- OTP Code Display Box -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 20px 0; background-color: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 10px;">
-                <tr>
-                  <td align="center" style="padding: 20px 16px;">
-                    <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #64748b; margin-bottom: 6px;">
-                      Single-Use Security Code
-                    </div>
-                    <div style="font-size: 36px; font-weight: 800; letter-spacing: 10px; color: #800000; font-family: 'Courier New', Courier, monospace; padding-left: 10px;">
-                      ${otp}
-                    </div>
-                    <div style="font-size: 11px; color: #64748b; margin-top: 8px;">
-                      ⏱️ Valid for <strong>5 minutes</strong> • Single use only
-                    </div>
-                  </td>
-                </tr>
-              </table>
+      <!-- Notice Box -->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 16px 0 0 0; background-color: #fef2f2; border-left: 3px solid #800000; border-radius: 6px;">
+        <tr>
+          <td style="padding: 11px 14px; font-size: 11.5px; color: #7f1d1d; line-height: 1.5;">
+            <strong>Security Reminder:</strong> Never share this code with anyone. Campus administrators and security staff will never ask for your code.
+          </td>
+        </tr>
+      </table>
 
-              <!-- Notice Box -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 16px 0; background-color: #fef2f2; border-left: 4px solid #800000; border-radius: 4px;">
-                <tr>
-                  <td style="padding: 10px 14px; font-size: 11px; color: #7f1d1d; line-height: 1.5;">
-                    <strong>Security Reminder:</strong> Never share this code with anyone. Campus administrators and security staff will never ask for your code.
-                  </td>
-                </tr>
-              </table>
-
-              <p style="margin: 20px 0 0 0; font-size: 11px; color: #94a3b8; line-height: 1.5;">
-                If you did not request this verification code, please ignore this email or report to the Campus Security Office.
-              </p>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; text-align: center;">
-              <p style="margin: 0; font-size: 10px; color: #94a3b8; line-height: 1.4;">
-                Politeknikong Unibersidad ng Pilipinas — Sangay ng Biñan<br/>
-                Zapote, Biñan City, Laguna • Official Student Clearinghouse
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-      `;
+      <p style="margin: 18px 0 0 0; font-size: 11.5px; color: #737373; line-height: 1.5;">
+        If you did not request this verification code, please ignore this email or report to the Campus Security Office.
+      </p>
+    `
+  });
 
   // 1. Google Apps Script HTTPS Mailer (Port 443 - Works on Render Free Tier & appears in Gmail Sent)
   if (process.env.GAS_MAILER_URL) {
@@ -570,7 +576,7 @@ app.post('/api/send-otp', async (req, res) => {
         },
         body: JSON.stringify({
           sender: {
-            name: 'Project SEENta PUP Biñan',
+            name: 'SEENta PUP Biñan',
             email: process.env.SMTP_USER || 'adminseentapupbc@gmail.com'
           },
           to: [{ email: cleanEmail, name: recipientName || 'Iskolar' }],
@@ -656,12 +662,29 @@ app.post('/api/send-otp', async (req, res) => {
 // -------------------------------------------------------------
 // Transactional Event Email Dispatcher (SYS-SEEN-0002)
 // -------------------------------------------------------------
+function getFrontendBaseUrl() {
+  return (process.env.FRONTEND_URL || 'https://projectseenta.vercel.app').replace(/\/+$/, '');
+}
+
+function buildFrontendActionUrl(routePath = '/', params = {}) {
+  const base = getFrontendBaseUrl();
+  const normalizedPath = routePath.startsWith('/') ? routePath : `/${routePath}`;
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && String(value) !== '') {
+      search.set(key, String(value));
+    }
+  }
+  const qs = search.toString();
+  return `${base}${normalizedPath}${qs ? `?${qs}` : ''}`;
+}
+
 async function sendNotificationEmail({ to, recipientName = 'Iskolar', subject, heading, bodyText, actionText, actionUrl }) {
   if (!to) return { success: false, error: 'Recipient email missing' };
 
   const cleanEmail = to.trim().toLowerCase();
-  const fromSender = process.env.SMTP_FROM || `"Project SEENta" <${process.env.SMTP_USER || 'noreply@seenta.app'}>`;
-  const appUrl = process.env.FRONTEND_URL || 'https://projectseenta.vercel.app';
+  const fromSender = process.env.SMTP_FROM || `"SEENta" <${process.env.SMTP_USER || 'noreply@seenta.app'}>`;
+  const appUrl = getFrontendBaseUrl();
   const resolvedActionUrl = actionUrl || appUrl;
 
   const textBody = [
@@ -673,82 +696,34 @@ async function sendNotificationEmail({ to, recipientName = 'Iskolar', subject, h
     '',
     actionText ? `${actionText}: ${resolvedActionUrl}` : `Open SEENta Portal: ${appUrl}`,
     '',
-    'Politeknikong Unibersidad ng Pilipinas — Sangay ng Biñan',
-    'Official Peer-to-Peer Lost & Found Clearinghouse'
+    'Polytechnic University of the Philippines',
+    'Biñan Campus · Peer to Peer Lost & Found'
   ].join('\n');
 
-  const htmlBody = `
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>${subject}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f1f5f9; padding: 24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-          <tr>
-            <td style="background-color: #800000; padding: 18px 24px; text-align: left;">
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
-                <tr>
-                  <td width="42" valign="middle">
-                    <div style="background-color: #ffffff; color: #800000; font-weight: 900; font-size: 16px; border-radius: 8px; width: 36px; height: 36px; line-height: 36px; text-align: center; font-family: monospace;">
-                      ST
-                    </div>
-                  </td>
-                  <td valign="middle" style="padding-left: 12px;">
-                    <div style="color: #ffffff; font-size: 16px; font-weight: 800; letter-spacing: 0.5px;">Project SEENta</div>
-                    <div style="color: #fef08a; font-size: 11px; font-weight: 500;">PUP Biñan Campus • P2P Lost &amp; Found</div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 28px 24px 20px 24px; text-align: left;">
-              <p style="margin: 0 0 12px 0; font-size: 15px; color: #1e293b; font-weight: 600;">
-                Mabuhay, ${recipientName}!
-              </p>
-              <h2 style="margin: 0 0 16px 0; font-size: 17px; color: #800000; font-weight: 700;">
-                ${heading || subject}
-              </h2>
-              <div style="margin: 0 0 20px 0; font-size: 13px; line-height: 1.6; color: #475569; white-space: pre-line;">
-${bodyText}
-              </div>
-              ${actionText ? `
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 24px 0;">
-                <tr>
-                  <td align="center" style="border-radius: 8px; background-color: #800000;">
-                    <a href="${resolvedActionUrl}" target="_blank" style="font-size: 13px; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; display: inline-block;">
-                      ${actionText} &rarr;
-                    </a>
-                  </td>
-                </tr>
-              </table>
-              ` : ''}
-              <p style="margin: 24px 0 0 0; font-size: 11px; color: #94a3b8; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 12px;">
-                This is an automated notification from Project SEENta. For safety, always complete item handoffs at official Campus Safe-Exchange Zones.
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; text-align: center;">
-              <p style="margin: 0; font-size: 10px; color: #94a3b8; line-height: 1.4;">
-                Politeknikong Unibersidad ng Pilipinas — Sangay ng Biñan<br/>
-                Zapote, Biñan City, Laguna • Official Student Clearinghouse
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `;
+  const htmlBody = buildMinimalEmailHtml({
+    title: subject,
+    showAutoNote: true,
+    innerHtml: `
+      <p style="margin: 0 0 10px 0; font-size: 14.5px; color: #171717; font-weight: 600;">
+        Mabuhay, ${recipientName}!
+      </p>
+      <h2 style="margin: 0 0 14px 0; font-size: 17px; color: #800000; font-weight: 700; letter-spacing: -0.2px;">
+        ${heading || subject}
+      </h2>
+      <div style="margin: 0 0 20px 0; font-size: 13.5px; line-height: 1.65; color: #525252; white-space: pre-line;">${bodyText}</div>
+      ${actionText ? `
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 22px 0 4px 0;">
+        <tr>
+          <td align="center" style="border-radius: 9999px; background-color: #800000;">
+            <a href="${resolvedActionUrl}" target="_blank" style="font-size: 12.5px; font-weight: 600; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 9999px; display: inline-block;">
+              ${actionText} &rarr;
+            </a>
+          </td>
+        </tr>
+      </table>
+      ` : ''}
+    `
+  });
 
   try {
     if (process.env.GAS_MAILER_URL) {
@@ -771,7 +746,7 @@ ${bodyText}
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          sender: { name: 'Project SEENta PUP Biñan', email: process.env.SMTP_USER || 'adminseentapupbc@gmail.com' },
+          sender: { name: 'SEENta PUP Biñan', email: process.env.SMTP_USER || 'adminseentapupbc@gmail.com' },
           to: [{ email: cleanEmail, name: recipientName }],
           subject,
           htmlContent: htmlBody,
@@ -1099,11 +1074,15 @@ app.post('/api/claims', async (req, res) => {
         sendNotificationEmail({
           to: post.finder.email,
           recipientName: post.finder.full_name || 'Finder',
-          subject: `[Project SEENta] New Ownership Claim on "${post.item_name}"`,
+          subject: `[SEENta] New Ownership Claim on "${post.item_name}"`,
           heading: `New Ownership Claim Awaiting Your Review`,
           bodyText: `A fellow Iskolar has submitted proof of ownership for "${post.item_name}".\n\nSubmitted Proof Details:\n"${actualProof}"\n${serialNumber ? `Serial / Identifying Number: ${serialNumber}\n` : ''}\nPlease review this claim in your SEENta Dashboard under "Claims & Meetups" to verify or decline.`,
           actionText: 'Review Claim in Dashboard',
-          actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+          actionUrl: buildFrontendActionUrl('/activity', {
+            subTab: 'claims-meetups',
+            action: 'review',
+            claimId: createdClaim.id
+          })
         }).catch((e) => console.error('Background claim notification email error:', e.message));
       }
     } catch (emailErr) {
@@ -1139,21 +1118,29 @@ app.put('/api/claims/:id/status', async (req, res) => {
           sendNotificationEmail({
             to: claim.claimant.email,
             recipientName: claim.claimant.full_name || 'Claimant',
-            subject: `[Project SEENta] Your Claim for "${claim.post?.item_name || 'your item'}" has been APPROVED! 🎉`,
+            subject: `[SEENta] Your Claim for "${claim.post?.item_name || 'your item'}" has been Approved`,
             heading: `Claim Approved — Coordination Chat Active`,
             bodyText: `Congratulations! The finder has reviewed and approved your proof of ownership claim for "${claim.post?.item_name}".\n\nDirect in-app meetup coordination chat is now active in your dashboard. You may now agree on a meetup schedule at an official Campus Safe-Exchange Zone (Main Lobby, Library Entrance, or Guard Post).`,
             actionText: 'Open Meetup Chat',
-            actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+            actionUrl: buildFrontendActionUrl('/activity', {
+              subTab: 'claims-meetups',
+              action: 'chat',
+              claimId: claim.id || req.params.id
+            })
           }).catch((e) => console.error('Background approval notification email error:', e.message));
         } else if (status === 'Rejected') {
           sendNotificationEmail({
             to: claim.claimant.email,
             recipientName: claim.claimant.full_name || 'Claimant',
-            subject: `[Project SEENta] Ownership Claim Update — ${claim.post?.item_name || 'Item'}`,
+            subject: `[SEENta] Ownership Claim Update — ${claim.post?.item_name || 'Item'}`,
             heading: `Claim Verification Update`,
-            bodyText: `Your ownership claim for "${claim.post?.item_name}" was reviewed and declined by the finder.\n\nReason given: ${rejectionReason || 'Identifying details did not match physical item features.'}\n\nIf you believe this decision is in error, you may file a dispute with the Campus Security Office via Project SEENta.`,
+            bodyText: `Your ownership claim for "${claim.post?.item_name}" was reviewed and declined by the finder.\n\nReason given: ${rejectionReason || 'Identifying details did not match physical item features.'}\n\nIf you believe this decision is in error, you may file a dispute with the Campus Security Office via SEENta.`,
             actionText: 'Open Dashboard',
-            actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+            actionUrl: buildFrontendActionUrl('/activity', {
+              subTab: 'claims-meetups',
+              action: 'rejected',
+              claimId: claim.id || req.params.id
+            })
           }).catch((e) => console.error('Background rejection notification email error:', e.message));
         }
       }
@@ -1264,11 +1251,15 @@ app.post('/api/transactions/confirm', async (req, res) => {
           sendNotificationEmail({
             to: finder.email,
             recipientName: finder.full_name || 'Finder',
-            subject: `[Project SEENta] Official Handover Receipt — ${itemName}`,
-            heading: `Turnover Finalized & Verified 🤝`,
+            subject: `[SEENta] Official Handover Receipt — ${itemName}`,
+            heading: `Turnover Finalized & Verified`,
             bodyText: receiptDetails,
             actionText: 'View Handover Record',
-            actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+            actionUrl: buildFrontendActionUrl('/activity', {
+              subTab: 'claims-meetups',
+              action: 'finalized',
+              txId: tx.id
+            })
           }).catch((e) => console.error('Turnover receipt email to finder failed:', e.message));
         }
 
@@ -1276,11 +1267,15 @@ app.post('/api/transactions/confirm', async (req, res) => {
           sendNotificationEmail({
             to: claimant.email,
             recipientName: claimant.full_name || 'Claimant',
-            subject: `[Project SEENta] Official Handover Receipt — ${itemName}`,
-            heading: `Item Reunited Safely! 🎒`,
+            subject: `[SEENta] Official Handover Receipt — ${itemName}`,
+            heading: `Item Reunited Safely`,
             bodyText: receiptDetails,
             actionText: 'View Handover Record',
-            actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+            actionUrl: buildFrontendActionUrl('/activity', {
+              subTab: 'claims-meetups',
+              action: 'finalized',
+              txId: tx.id
+            })
           }).catch((e) => console.error('Turnover receipt email to claimant failed:', e.message));
         }
       } catch (receiptErr) {
@@ -1352,7 +1347,10 @@ app.post('/api/disputes', async (req, res) => {
         heading: `Escalation: Disputed Lost & Found Item`,
         bodyText: disputeDetails,
         actionText: 'Review System Logs',
-        actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+        actionUrl: buildFrontendActionUrl('/admin', {
+          tab: 'disputes',
+          disputeId: dispute.id
+        })
       }).catch((e) => console.error('Security alert email error:', e.message));
 
       // Dispatch acknowledgment to reporting student
@@ -1360,11 +1358,13 @@ app.post('/api/disputes', async (req, res) => {
         sendNotificationEmail({
           to: reporter.email,
           recipientName: reporter.full_name || 'Student',
-          subject: `[Project SEENta] Dispute Report Logged — ${post?.item_name || 'Item'}`,
+          subject: `[SEENta] Dispute Report Logged — ${post?.item_name || 'Item'}`,
           heading: `Dispute Logged with Campus Security`,
           bodyText: `Your dispute report for "${post?.item_name}" has been registered. The item status has been locked to "Disputed" to prevent unauthorized turnover.\n\nCampus Security and administrative staff have been alerted to review the case.`,
           actionText: 'Open Dashboard',
-          actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+          actionUrl: buildFrontendActionUrl('/activity', {
+            subTab: 'claims-meetups'
+          })
         }).catch((e) => console.error('Reporter dispute confirmation email error:', e.message));
       }
     } catch (disputeErr) {
@@ -1502,8 +1502,18 @@ app.post('/api/admin/contact-user', async (req, res) => {
         subject: `[PUP Biñan Campus Security] ${noticeTitle}`,
         heading: `Official Security & Administrative Notice`,
         bodyText: `${message}\n\nNotice Type: ${formalNoticeType || 'Administrative Inquiry'}\nIssued by: Campus Security Office & Student Affairs\nVenue: PUP Biñan Campus Security Office (Ground Floor)`,
-        actionText: 'Open Project SEENta Portal',
-        actionUrl: process.env.FRONTEND_URL || 'https://projectseenta.vercel.app'
+        actionText: 'Open SEENta Portal',
+        actionUrl: referenceItemId
+          ? (String(referenceItemId).startsWith('lost_')
+            ? buildFrontendActionUrl('/activity', {
+                subTab: 'my-lost',
+                action: 'report',
+                reportId: referenceItemId
+              })
+            : buildFrontendActionUrl('/inventory', {
+                itemId: referenceItemId
+              }))
+          : buildFrontendActionUrl('/')
       }).catch((e) => console.error('Admin contact email error:', e.message));
     }
 
@@ -1637,18 +1647,18 @@ async function runEndOfMonthMissingItemsBlast() {
         )
         .join('\n\n');
 
-      const bodyText = `Monthly Campus Lost & Found Digest (${monthKey})\n\nThe following ${activeMissing.length} missing item(s) are still unrecovered on PUP Biñan Campus. If you have seen or found any of these belongings, please post a Found Item listing on Project SEENta:\n\n${itemLines}`;
+      const bodyText = `Monthly Campus Lost & Found Digest (${monthKey})\n\nThe following ${activeMissing.length} missing item(s) are still unrecovered on PUP Biñan Campus. If you have seen or found any of these belongings, please post a Found Item listing on SEENta:\n\n${itemLines}`;
 
       for (const recipient of campusRecipients) {
         try {
           const mailRes = await sendNotificationEmail({
             to: recipient.email,
             recipientName: recipient.full_name || recipient.first_name || 'Iskolar',
-            subject: `[Project SEENta] End-of-Month Missing Items Digest (${monthKey}) — ${activeMissing.length} Unrecovered Item(s)`,
+            subject: `[SEENta] End-of-Month Missing Items Digest (${monthKey}) — ${activeMissing.length} Unrecovered Item(s)`,
             heading: `End-of-Month Missing Items Notice (${monthKey})`,
             bodyText,
             actionText: 'View Missing Items on SEENta',
-            actionUrl: process.env.FRONTEND_URL || 'https://seenta.vercel.app'
+            actionUrl: buildFrontendActionUrl('/inventory')
           });
           if (mailRes?.mode) lastMailerMode = mailRes.mode;
           emailsDispatched++;
