@@ -472,7 +472,17 @@ export default function AdminDashboardPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Search across ${activeTab}...`}
+            placeholder={`Search across ${
+              activeTab === 'monthly-logs'
+                ? 'monthly blast logs'
+                : activeTab === 'disputes'
+                ? 'disputes'
+                : activeTab === 'items'
+                ? 'found items'
+                : activeTab === 'reports'
+                ? 'lost reports'
+                : 'transaction ledger'
+            }...`}
             className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-theme/30"
           />
         </div>
@@ -695,7 +705,13 @@ export default function AdminDashboardPage() {
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                           }`}
                         >
-                          {p.status}
+                          {p.status === 'AvailableForClaim'
+                            ? 'Available for Claim'
+                            : p.status === 'ClaimUnderReview'
+                            ? 'Claim Under Review'
+                            : p.status === 'CoordinatingHandover'
+                            ? 'Coordinating Handover'
+                            : p.status}
                         </span>
                       </div>
 

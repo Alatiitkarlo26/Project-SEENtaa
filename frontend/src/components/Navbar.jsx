@@ -176,9 +176,9 @@ export default function Navbar({ activeTab, setActiveTab }) {
     <>
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
         {/* Main Header Bar */}
-        <div className="w-full flex items-center justify-between h-18 pl-6 sm:pl-10 lg:pl-16 pr-4 sm:pr-6 lg:pr-8">
+        <div className="w-full flex items-center justify-between gap-4 h-18 px-4 sm:px-6 lg:px-8">
           {/* Left Section: SEENta Brand + Nav Links */}
-          <div className="flex items-center gap-6 lg:gap-8">
+          <div className="flex items-center gap-4 xl:gap-6 min-w-0">
             {/* SEENta Brand */}
             <div
               onClick={handleHomeClick}
@@ -197,7 +197,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
             {/* Frameless Navigation with Smoothly Transferring Red Shade */}
             <nav
               ref={navRef}
-              className="relative hidden md:flex items-center gap-1 sm:gap-1.5"
+              className="relative hidden xl:flex items-center gap-1"
               aria-label="Main Navigation"
             >
               {/* Animated Sliding Red Shade Pill */}
@@ -216,7 +216,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
                 ref={homeBtnRef}
                 type="button"
                 onClick={handleHomeClick}
-                className={`relative z-10 px-4 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 ${
+                className={`relative z-10 px-3 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 whitespace-nowrap shrink-0 ${
                   activeNav === 'home'
                     ? 'text-red-800 dark:text-red-300 font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
@@ -230,7 +230,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
                 ref={inventoryBtnRef}
                 type="button"
                 onClick={handleBrowseInventory}
-                className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 ${
+                className={`relative z-10 px-3 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 whitespace-nowrap shrink-0 ${
                   activeNav === 'inventory'
                     ? 'text-red-800 dark:text-red-300 font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
@@ -282,7 +282,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
                 ref={aboutBtnRef}
                 type="button"
                 onClick={handleAboutUsClick}
-                className={`relative z-10 px-4 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 ${
+                className={`relative z-10 px-3 py-1.5 rounded-full text-xs transition-colors duration-200 cursor-pointer select-none text-center flex items-center justify-center active:scale-95 whitespace-nowrap shrink-0 ${
                   activeNav === 'about-us'
                     ? 'text-red-800 dark:text-red-300 font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
@@ -294,7 +294,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
           </div>
 
             {/* Right Controls: Theme Buttons + User Card & Logout */}
-            <div className="hidden sm:flex items-center gap-3 -mr-1 sm:-mr-2">
+            <div className="hidden xl:flex items-center gap-2.5 shrink-0">
               {/* Quick Dark/Light Toggle */}
               <button
                 type="button"
@@ -399,8 +399,8 @@ export default function Navbar({ activeTab, setActiveTab }) {
               </div>
             </div>
 
-            {/* Mobile Actions: Dark Mode + Theme + Alerts + Hamburger */}
-            <div className="flex sm:hidden items-center gap-1 -mr-1 sm:-mr-2">
+            {/* Mobile / Compact Actions: Dark Mode + Theme + Alerts + Hamburger */}
+            <div className="flex xl:hidden items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={(e) => toggleMode(e)}
