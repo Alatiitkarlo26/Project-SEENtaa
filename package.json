@@ -5,6 +5,7 @@
   "description": "Project SEENta: Peer-to-Peer Lost and Found Management System for PUP Biñan Campus",
   "scripts": {
     "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"yellow,cyan\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:staging": "concurrently -n \"BACKEND-STAGING,FRONTEND-STAGING\" -c \"magenta,green\" \"npm run dev:staging --prefix backend\" \"npm run dev --prefix frontend\"",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run dev --prefix backend",
     "install:all": "npm install --prefix backend && npm install --prefix frontend",

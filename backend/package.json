@@ -6,8 +6,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "start:staging": "node start-staging.mjs",
     "build": "echo 'Backend build ready'",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "dev:staging": "node --watch start-staging.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

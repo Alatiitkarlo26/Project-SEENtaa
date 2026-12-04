@@ -130,18 +130,12 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
       setRegError('Please provide your First Name and Last Name.');
       return false;
     }
-    if (!regData.studentId.trim()) {
-      setRegError('Please enter your Student Number.');
-      return false;
-    }
-    if (!regData.contactNumber.trim()) {
-      setRegError('Please enter your contact phone number.');
-      return false;
-    }
-    const phoneCheck = authService.validateContactNumber(regData.contactNumber);
-    if (!phoneCheck.isValid) {
-      setRegError(phoneCheck.error);
-      return false;
+    if (regData.contactNumber.trim()) {
+      const phoneCheck = authService.validateContactNumber(regData.contactNumber);
+      if (!phoneCheck.isValid) {
+        setRegError(phoneCheck.error);
+        return false;
+      }
     }
     return true;
   };
@@ -498,26 +492,25 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
                   </div>
                 </div>
 
-                {/* Row 2: Student Number */}
+                {/* Row 2: ID (Optional - Student or Faculty) */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-black dark:text-slate-200 mb-1.5 ml-1.5">
-                    Student Number
+                    ID <span className="text-neutral-400 dark:text-slate-500 font-normal">(Optional)</span>
                   </label>
                   <input
                     type="text"
                     name="studentId"
                     value={regData.studentId}
                     onChange={handleRegChange}
-                    placeholder="2024-XXXXX-BN-X"
-                    required
+                    placeholder="2024-XXXXX-BN-X or Faculty ID"
                     className="w-full px-5 py-2.5 sm:py-3 bg-white dark:bg-slate-800/90 border border-neutral-300 dark:border-slate-700 rounded-full text-xs sm:text-[13px] text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-theme focus:ring-1 focus:ring-theme transition font-sans shadow-2xs"
                   />
                 </div>
 
-                {/* Row 3: Phone Number */}
+                {/* Row 3: Phone Number (Optional) */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-black dark:text-slate-200 mb-1.5 ml-1.5">
-                    Phone Number
+                    Phone Number <span className="text-neutral-400 dark:text-slate-500 font-normal">(Optional)</span>
                   </label>
                   <input
                     type="tel"
@@ -525,7 +518,6 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
                     value={regData.contactNumber}
                     onChange={handleRegChange}
                     placeholder="09XXXXXXXXX"
-                    required
                     className="w-full px-5 py-2.5 sm:py-3 bg-white dark:bg-slate-800/90 border border-neutral-300 dark:border-slate-700 rounded-full text-xs sm:text-[13px] text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-theme focus:ring-1 focus:ring-theme transition font-sans shadow-2xs"
                   />
                 </div>

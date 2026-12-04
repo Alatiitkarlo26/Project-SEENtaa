@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSystemDialog } from '../context/SystemDialogContext';
 import { itemService } from '../services/itemService';
+import { compressImage } from '../utils/imageCompressor';
 import {
   ShieldAlert,
   FileText,
@@ -14,7 +15,9 @@ import {
   Send,
   X,
   Lock,
-  Download
+  Download,
+  Camera,
+  CalendarClock
 } from 'lucide-react';
 import ScrollReveal from '../components/ScrollReveal';
 
@@ -37,11 +40,26 @@ export default function AdminDashboardPage() {
   const [noticeMessage, setNoticeMessage] = useState('');
   const [sendingNotice, setSendingNotice] = useState(false);
 
+  // Resolve Dispute & Picture Proof Modal State
+  const [resolveModalOpen, setResolveModalOpen] = useState(false);
+  const [targetDispute, setTargetDispute] = useState(null);
+  const [resolutionNotesInput, setResolutionNotesInput] = useState('');
+  const [resolutionProofPhotos, setResolutionProofPhotos] = useState([]);
+  const [isCompressingProof, setIsCompressingProof] = useState(false);
+  const [submittingResolve, setSubmittingResolve] = useState(false);
+
+  // Read-only Automated Monthly Blast Logs State
+  const [monthlyBlastData, setMonthlyBlastData] = useState(null);
+
   const fetchOverview = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     try {
-      const data = await itemService.adminGetOverview();
+      const [data, blastRes] = await Promise.all([
+        itemService.adminGetOverview(),
+        itemService.adminGetMonthlyLogs().catch(() => null)
+      ]);
       setOverview(data);
+      if (blastRes) setMonthlyBlastData(blastRes);
     } catch (err) {
       if (!isSilent) {
         console.error('Failed to load admin overview:', err);
@@ -111,6 +129,81 @@ export default function AdminDashboardPage() {
     { label: 'Disputes & Arbitrations', count: summary.totalDisputes ?? disputes.length, color: 'text-blue-600', icon: AlertTriangle },
     { label: 'Reunited at Safe Zones', count: summary.reunitedCount ?? transactions.filter(t => t.completed_at || t.ledger_hash).length, color: 'text-emerald-600', icon: CheckCircle }
   ];
+
+  const openResolveModal = (dispute) => {
+    setTargetDispute(dispute);
+    setResolutionNotesInput(
+      dispute.resolution_notes ||
+      `Arbitrated & Resolved by Campus Security (${user?.role === 'admin' ? 'Campus Administrator' : user?.fullName || 'Admin'}).`
+    );
+    setResolutionProofPhotos([]);
+    setResolveModalOpen(true);
+  };
+
+  const handleResolutionPhotoUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setIsCompressingProof(true);
+    try {
+      const compressed = [];
+      for (const file of files.slice(0, 4 - resolutionProofPhotos.length)) {
+        const dataUrl = await compressImage(file, 1000, 0.78);
+        compressed.push(dataUrl);
+      }
+      setResolutionProofPhotos((prev) => [...prev, ...compressed].slice(0, 4));
+    } catch (err) {
+      showAlert({
+        title: 'Invalid Proof Image',
+        message: err.message || 'Please upload valid JPG, PNG, or WebP images under 10MB.',
+        type: 'error'
+      });
+    } finally {
+      setIsCompressingProof(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleConfirmResolveWithProof = async (e) => {
+    e.preventDefault();
+    if (!targetDispute) return;
+    if (resolutionProofPhotos.length === 0 && (!targetDispute.attachments || targetDispute.attachments.length === 0)) {
+      showAlert({
+        title: 'Picture Proof Required',
+        message: 'Please upload at least one picture proof of the resolved item so users can see the verified update in the inventory.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    setSubmittingResolve(true);
+    setUpdatingDisputeId(targetDispute.id);
+    try {
+      await itemService.adminUpdateDisputeStatus(
+        targetDispute.id,
+        'Resolved',
+        resolutionNotesInput.trim(),
+        true,
+        resolutionProofPhotos
+      );
+      showToast(
+        'Dispute resolved and picture proof published to the inventory!',
+        'success',
+        'Dispute Resolved'
+      );
+      setResolveModalOpen(false);
+      fetchOverview(true);
+    } catch (err) {
+      showAlert({
+        title: 'Resolution Error',
+        message: err.message || 'Failed to resolve dispute with picture proof.',
+        type: 'error'
+      });
+    } finally {
+      setSubmittingResolve(false);
+      setUpdatingDisputeId(null);
+    }
+  };
 
   // Dispute actions
   const handleUpdateDispute = (disputeId, newStatus, unlockPost = false) => {
@@ -298,7 +391,8 @@ export default function AdminDashboardPage() {
           { key: 'disputes', label: 'Disputes & Arbitration Desk', count: disputes.length },
           { key: 'items', label: 'All Found Items', count: foundPosts.length },
           { key: 'reports', label: 'All Lost Reports', count: lostReports.length },
-          { key: 'ledger', label: 'Cryptographic Ledger', count: transactions.length }
+          { key: 'ledger', label: 'Cryptographic Ledger', count: transactions.length },
+          { key: 'monthly-logs', label: 'Monthly Blast Logs', count: monthlyBlastData?.logs?.length || 0 }
         ].map((tab, idx) => (
           <div key={tab.key} className="flex items-center shrink-0">
             {idx > 0 && (
@@ -435,6 +529,29 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
                     )}
+
+                    {d.attachments && d.attachments.length > 0 && (
+                      <div>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">Admin Resolution Picture Proofs (Synced to Inventory):</span>
+                        <div className="mt-1.5 flex flex-wrap gap-2">
+                          {d.attachments.map((att, idx) => (
+                            <a
+                              key={att.id || idx}
+                              href={att.attachment_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block w-16 h-16 rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800 hover:ring-2 hover:ring-emerald-500 transition"
+                            >
+                              <img
+                                src={att.attachment_url}
+                                alt={`Dispute resolution proof ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Admin Actions */}
@@ -448,7 +565,7 @@ export default function AdminDashboardPage() {
                       <span>Contact / Summon Student</span>
                     </button>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {d.status !== 'UnderReview' && (
                         <button
                           type="button"
@@ -460,16 +577,15 @@ export default function AdminDashboardPage() {
                         </button>
                       )}
 
-                      {d.status !== 'Resolved' && (
-                        <button
-                          type="button"
-                          disabled={updatingDisputeId === d.id}
-                          onClick={() => handleUpdateDispute(d.id, 'Resolved', true)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                        >
-                          Resolve &amp; Reunited
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={updatingDisputeId === d.id}
+                        onClick={() => openResolveModal(d)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{d.status === 'Resolved' ? 'Add / Update Picture Proof' : 'Resolve & Upload Proof'}</span>
+                      </button>
 
                       {d.status !== 'Dismissed' && (
                         <button
@@ -703,6 +819,144 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* ================= TAB 5: AUTOMATED END-OF-MONTH BLAST LOGS (READ-ONLY) ================= */}
+      {activeTab === 'monthly-logs' && (
+        <div className="space-y-5">
+          {/* Strict Read-Only Process Banner */}
+          <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-3 text-xs">
+            <div className="flex items-start gap-3">
+              <CalendarClock className="w-5 h-5 text-theme shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Automated End-of-Month Missing Items Email Blast</span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                    <Lock className="w-2.5 h-2.5" /> Read-Only Process
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">
+                  The system automatically compiles all unrecovered (<strong>Active</strong>) missing item reports at the end of every month and dispatches an Outlook email digest to all verified campus users. This schedule is system-managed and cannot be edited, paused, or manually altered by administrators.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Schedule Status Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Schedule Cadence</div>
+              <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                {monthlyBlastData?.schedule?.cadence || 'Last Day of Every Month'}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                {monthlyBlastData?.schedule?.timezone || 'Asia/Manila (PHT)'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Next Scheduled Run</div>
+              <div className="mt-1 text-sm font-bold text-theme">
+                {monthlyBlastData?.schedule?.nextRunDate || 'End of Month'}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                {monthlyBlastData?.schedule?.isEndOfMonthToday ? 'Scheduled for today' : 'Standing automated job'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Queued Missing Items</div>
+              <div className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
+                {monthlyBlastData?.schedule?.activeMissingItemsCount ?? 0}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Active &amp; not yet found</div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Campus Recipients</div>
+              <div className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                {monthlyBlastData?.schedule?.eligibleRecipientsCount ?? 0}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Verified PUP Outlook accounts</div>
+            </div>
+          </div>
+
+          {/* Queued Active Missing Items Preview */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3">
+              Queued Missing Items for Next End-of-Month Blast ({monthlyBlastData?.schedule?.activeMissingItemsCount ?? 0})
+            </h3>
+            {(!monthlyBlastData?.schedule?.activeMissingItemsPreview || monthlyBlastData.schedule.activeMissingItemsPreview.length === 0) ? (
+              <p className="text-xs text-slate-500">No unrecovered missing items are currently queued.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {monthlyBlastData.schedule.activeMissingItemsPreview.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900 dark:text-white">{item.item_name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {item.category} &bull; Last seen: {item.last_known_location || 'Campus'}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400 shrink-0">{item.date_lost || 'N/A'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Past Automated Execution Logs */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Automated Blast Execution History
+              </h3>
+              <span className="text-[11px] text-slate-400">Read-Only Audit Trail</span>
+            </div>
+            {(!monthlyBlastData?.logs || monthlyBlastData.logs.length === 0) ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No end-of-month blasts have been executed yet. The first automated run will execute on{' '}
+                <strong>{monthlyBlastData?.schedule?.nextRunDate || 'the last day of this month'}</strong>.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-3">Month</th>
+                      <th className="px-4 py-3">Executed At</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Missing Items</th>
+                      <th className="px-4 py-3">Emails Dispatched</th>
+                      <th className="px-4 py-3">Transport</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {monthlyBlastData.logs.map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                        <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{log.monthKey}</td>
+                        <td className="px-4 py-3 text-slate-500">{new Date(log.executedAt).toLocaleString()}</td>
+                        <td className="px-4 py-3">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            {log.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-300">{log.missingItemsCount}</td>
+                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                          {log.emailsDispatched} / {log.recipientsTotal}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[10px] text-slate-500">{log.mailerMode}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ================= MODAL: CONTACT USER FORMAL NOTICE ================= */}
       {contactModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -828,6 +1082,109 @@ export default function AdminDashboardPage() {
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{sendingNotice ? 'Dispatching...' : 'Dispatch Formal Notice'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= RESOLVE DISPUTE & PICTURE PROOF MODAL ================= */}
+      {resolveModalOpen && targetDispute && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-emerald-700 p-5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Camera className="w-5 h-5" />
+                <div>
+                  <h3 className="font-bold text-base">Resolve Dispute &amp; Attach Picture Proof</h3>
+                  <p className="text-[11px] text-white/80">
+                    Uploaded proofs will be published directly to the Inventory item for users to view.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResolveModalOpen(false)}
+                className="p-1 rounded-full hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmResolveWithProof} className="p-6 space-y-4">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800 text-xs">
+                <span className="text-slate-500">Disputed Item: </span>
+                <strong className="text-slate-900 dark:text-white">{targetDispute.post?.item_name || 'Item'}</strong>
+                <div className="text-[11px] text-slate-400 mt-0.5">Case ID: {targetDispute.id}</div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Picture Proofs of Resolution (Up to 4 images)
+                </label>
+                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-emerald-300 dark:border-emerald-800 rounded-2xl cursor-pointer bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                  <Camera className="w-6 h-6 text-emerald-600 dark:text-emerald-400 mb-1" />
+                  <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    {isCompressingProof ? 'Compressing images...' : 'Click to upload resolution photo(s)'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">JPG, PNG, WebP (max 10MB)</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handleResolutionPhotoUpload}
+                    className="hidden"
+                    disabled={isCompressingProof || resolutionProofPhotos.length >= 4}
+                  />
+                </label>
+
+                {resolutionProofPhotos.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {resolutionProofPhotos.map((src, idx) => (
+                      <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                        <img src={src} alt={`Proof ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setResolutionProofPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px] cursor-pointer hover:bg-rose-600"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Resolution Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={resolutionNotesInput}
+                  onChange={(e) => setResolutionNotesInput(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 leading-relaxed"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResolveModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingResolve || isCompressingProof}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle className="w-3.5 h-3.5" />
+                  <span>{submittingResolve ? 'Saving & Updating Inventory...' : 'Resolve & Update Inventory'}</span>
                 </button>
               </div>
             </form>

@@ -15,7 +15,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dns.setDefaultResultOrder('ipv4first');
-dotenv.config({ path: path.join(__dirname, '.env') });
+const targetEnvFile = process.env.ENV_FILE || '.env';
+dotenv.config({ path: path.join(__dirname, targetEnvFile), override: true });
 dotenv.config();
 
 const app = express();
@@ -1384,12 +1385,12 @@ app.post('/api/disputes', async (req, res) => {
 // 3. Admin updates dispute status (Arbitration & Resolution)
 app.put('/api/disputes/:id/status', async (req, res) => {
   try {
-    const { status, resolutionNotes, unlockPost } = req.body;
+    const { status, resolutionNotes, unlockPost, proofPhotos } = req.body;
     if (!status) {
       return res.status(400).json({ success: false, error: 'Status is required.' });
     }
 
-    const updated = await db.updateDisputeStatus(req.params.id, status, resolutionNotes, unlockPost);
+    const updated = await db.updateDisputeStatus(req.params.id, status, resolutionNotes, unlockPost, proofPhotos);
 
     // Notify the reporting user of arbitration update
     if (updated?.reported_by_user_id) {
@@ -1534,6 +1535,192 @@ app.post('/api/feedback', async (req, res) => {
   }
 });
 
+// =========================================================================
+// AUTOMATED END-OF-MONTH MISSING ITEMS DIGEST & READ-ONLY ADMIN LOGS
+// =========================================================================
+const MONTHLY_BLAST_LOGS_FILE = path.join(__dirname, 'data', 'monthly_blast_logs.json');
+
+function getManilaDateParts(date = new Date()) {
+  // Format in Asia/Manila (UTC+8)
+  const manilaStr = date.toLocaleString('en-US', { timeZone: 'Asia/Manila' });
+  const manilaDate = new Date(manilaStr);
+  const year = manilaDate.getFullYear();
+  const month = manilaDate.getMonth(); // 0-indexed
+  const day = manilaDate.getDate();
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  return {
+    year,
+    month,
+    day,
+    lastDayOfMonth,
+    isEndOfMonth: day === lastDayOfMonth,
+    monthKey,
+    nextEndOfMonthDate: `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`
+  };
+}
+
+function readMonthlyBlastLogs() {
+  try {
+    if (!fs.existsSync(MONTHLY_BLAST_LOGS_FILE)) return [];
+    const raw = fs.readFileSync(MONTHLY_BLAST_LOGS_FILE, 'utf8');
+    return JSON.parse(raw || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function writeMonthlyBlastLogs(logs) {
+  try {
+    fs.mkdirSync(path.dirname(MONTHLY_BLAST_LOGS_FILE), { recursive: true });
+    fs.writeFileSync(MONTHLY_BLAST_LOGS_FILE, JSON.stringify(logs, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[Monthly Blast] Failed to write logs:', err.message);
+  }
+}
+
+let isMonthlyBlastRunning = false;
+
+async function runEndOfMonthMissingItemsBlast() {
+  if (isMonthlyBlastRunning) return;
+  const { isEndOfMonth, monthKey } = getManilaDateParts();
+  if (!isEndOfMonth) return;
+
+  const existingLogs = readMonthlyBlastLogs();
+  if (existingLogs.some((l) => l.monthKey === monthKey && l.status === 'Completed')) {
+    return; // Already executed for this month
+  }
+
+  isMonthlyBlastRunning = true;
+  console.log(`[Monthly Blast] Starting automated end-of-month missing items email blast for ${monthKey}...`);
+
+  try {
+    const [lostReports, users] = await Promise.all([
+      db.getLostReports(),
+      db.getUsers()
+    ]);
+
+    const activeMissing = (lostReports || []).filter(
+      (r) => !r.status || r.status === 'Active'
+    );
+
+    const campusRecipients = (users || []).filter(
+      (u) =>
+        u.email &&
+        (u.email.toLowerCase().endsWith('@iskolarngbayan.pup.edu.ph') ||
+          u.email.toLowerCase().endsWith('@pup.edu.ph'))
+    );
+
+    let emailsDispatched = 0;
+    let emailsFailed = 0;
+    let lastMailerMode = 'simulated';
+
+    if (activeMissing.length > 0 && campusRecipients.length > 0) {
+      const itemLines = activeMissing
+        .map(
+          (item, i) =>
+            `${i + 1}. ${item.item_name} (${item.category || 'General'}) — Last seen: ${item.last_known_location || 'Campus'} on ${item.date_lost || 'N/A'}\n   Details: ${item.description || 'No description'}`
+        )
+        .join('\n\n');
+
+      const bodyText = `Monthly Campus Lost & Found Digest (${monthKey})\n\nThe following ${activeMissing.length} missing item(s) are still unrecovered on PUP Biñan Campus. If you have seen or found any of these belongings, please post a Found Item listing on Project SEENta:\n\n${itemLines}`;
+
+      for (const recipient of campusRecipients) {
+        try {
+          const mailRes = await sendNotificationEmail({
+            to: recipient.email,
+            recipientName: recipient.full_name || recipient.first_name || 'Iskolar',
+            subject: `[Project SEENta] End-of-Month Missing Items Digest (${monthKey}) — ${activeMissing.length} Unrecovered Item(s)`,
+            heading: `End-of-Month Missing Items Notice (${monthKey})`,
+            bodyText,
+            actionText: 'View Missing Items on SEENta',
+            actionUrl: process.env.FRONTEND_URL || 'https://seenta.vercel.app'
+          });
+          if (mailRes?.mode) lastMailerMode = mailRes.mode;
+          emailsDispatched++;
+        } catch {
+          emailsFailed++;
+        }
+      }
+    }
+
+    const logEntry = {
+      id: `mblast_${Date.now()}`,
+      monthKey,
+      executedAt: new Date().toISOString(),
+      triggerType: 'Automated End-of-Month Scheduler',
+      status: 'Completed',
+      missingItemsCount: activeMissing.length,
+      missingItemsSummary: activeMissing.slice(0, 20).map((item) => ({
+        id: item.id,
+        item_name: item.item_name,
+        category: item.category,
+        last_known_location: item.last_known_location,
+        date_lost: item.date_lost
+      })),
+      recipientsTotal: campusRecipients.length,
+      emailsDispatched,
+      emailsFailed,
+      mailerMode: lastMailerMode
+    };
+
+    const updatedLogs = [logEntry, ...existingLogs];
+    writeMonthlyBlastLogs(updatedLogs);
+    console.log(`[Monthly Blast] Completed ${monthKey}: ${activeMissing.length} missing items, ${emailsDispatched}/${campusRecipients.length} emails dispatched.`);
+  } catch (err) {
+    console.error('[Monthly Blast Error]', err.message);
+  } finally {
+    isMonthlyBlastRunning = false;
+  }
+}
+
+// Read-only Admin endpoint to view automated end-of-month schedule & execution logs
+app.get('/api/admin/monthly-logs', async (req, res) => {
+  try {
+    const [lostReports, users] = await Promise.all([
+      db.getLostReports(),
+      db.getUsers()
+    ]);
+
+    const activeMissing = (lostReports || []).filter(
+      (r) => !r.status || r.status === 'Active'
+    );
+    const campusRecipients = (users || []).filter(
+      (u) =>
+        u.email &&
+        (u.email.toLowerCase().endsWith('@iskolarngbayan.pup.edu.ph') ||
+          u.email.toLowerCase().endsWith('@pup.edu.ph'))
+    );
+    const { monthKey, isEndOfMonth, nextEndOfMonthDate } = getManilaDateParts();
+    const logs = readMonthlyBlastLogs();
+
+    res.json({
+      success: true,
+      schedule: {
+        cadence: 'Automated End-of-Month (Last Day of Every Month)',
+        timezone: 'Asia/Manila (PHT, UTC+8)',
+        currentMonthKey: monthKey,
+        nextRunDate: nextEndOfMonthDate,
+        isEndOfMonthToday: isEndOfMonth,
+        isReadOnly: true,
+        activeMissingItemsCount: activeMissing.length,
+        eligibleRecipientsCount: campusRecipients.length,
+        activeMissingItemsPreview: activeMissing.slice(0, 15).map((item) => ({
+          id: item.id,
+          item_name: item.item_name,
+          category: item.category,
+          last_known_location: item.last_known_location,
+          date_lost: item.date_lost
+        }))
+      },
+      logs
+    });
+  } catch (err) {
+    console.error('Error fetching monthly blast logs:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to retrieve automated monthly blast logs.' });
+  }
+});
+
 // -------------------------------------------------------------
 // Production Static Serving for Monorepo / Single-Service Hosting
 // (e.g. Render, Railway, Heroku, Docker)
@@ -1554,8 +1741,13 @@ if (!process.env.VERCEL) {
     console.log(` Database: ${db.isCloud() ? 'Supabase Cloud (PostgreSQL)' : 'server/data/users.json'}`);
     console.log(` Security: Bcrypt Password Hashing + JWT Sessions Active`);
     console.log(` OTP Security: Server-side enforced with rate limits`);
+    console.log(` Scheduler: End-of-Month Missing Items Digest Active`);
     console.log(` Check status at: http://localhost:${PORT}/api/status`);
     console.log(`===============================================`);
+
+    // Check end-of-month blast on startup and every 60 minutes
+    setTimeout(() => runEndOfMonthMissingItemsBlast().catch(() => {}), 10000);
+    setInterval(() => runEndOfMonthMissingItemsBlast().catch(() => {}), 60 * 60 * 1000);
   });
 }
 
