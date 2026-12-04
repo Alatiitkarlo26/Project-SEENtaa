@@ -1709,6 +1709,88 @@ export const db = {
     return updatedDispute;
   },
 
+  async deleteDisputeAttachment(disputeId, attachmentId) {
+    let attachmentUrl = null;
+    let postId = null;
+
+    if (supabase) {
+      try {
+        const [{ data: att }, { data: disp }] = await Promise.all([
+          supabase
+            .from('dispute_attachments')
+            .select('id, attachment_url')
+            .eq('id', attachmentId)
+            .eq('dispute_id', disputeId)
+            .maybeSingle(),
+          supabase
+            .from('dispute_reports')
+            .select('id, post_id')
+            .eq('id', disputeId)
+            .maybeSingle()
+        ]);
+
+        if (!att) {
+          throw new Error('Resolution picture proof not found.');
+        }
+
+        attachmentUrl = att.attachment_url;
+        postId = disp?.post_id || null;
+
+        const { error: delAttErr } = await supabase
+          .from('dispute_attachments')
+          .delete()
+          .eq('id', attachmentId)
+          .eq('dispute_id', disputeId);
+        if (delAttErr) throw delAttErr;
+
+        if (postId && attachmentUrl) {
+          const { error: delPhotoErr } = await supabase
+            .from('post_photos')
+            .delete()
+            .eq('post_id', postId)
+            .eq('photo_url', attachmentUrl);
+          if (delPhotoErr) {
+            console.error('[Supabase Error] post_photos delete for dispute proof failed:', delPhotoErr.message);
+          }
+        }
+
+        return { success: true, deletedAttachmentId: attachmentId };
+      } catch (err) {
+        console.error('[Supabase Error] deleteDisputeAttachment failed:', err.message);
+        throw err;
+      }
+    }
+
+    // Local JSON fallback
+    const disputes = await readLocalJson(DISPUTES_FILE);
+    const dIdx = disputes.findIndex((d) => d.id === disputeId);
+    if (dIdx === -1) {
+      throw new Error('Dispute record not found.');
+    }
+
+    const existingAtts = disputes[dIdx].attachments || [];
+    const targetAtt = existingAtts.find((a) => a.id === attachmentId);
+    if (!targetAtt) {
+      throw new Error('Resolution picture proof not found.');
+    }
+
+    attachmentUrl = targetAtt.attachment_url;
+    postId = disputes[dIdx].post_id;
+    disputes[dIdx].attachments = existingAtts.filter((a) => a.id !== attachmentId);
+    await writeLocalJson(DISPUTES_FILE, disputes);
+
+    if (postId && attachmentUrl) {
+      const posts = await readLocalJson(FOUND_POSTS_FILE);
+      const pIdx = posts.findIndex((p) => p.id === postId);
+      if (pIdx !== -1) {
+        posts[pIdx].photos = (posts[pIdx].photos || []).filter((p) => p.photo_url !== attachmentUrl);
+        await writeLocalJson(FOUND_POSTS_FILE, posts);
+      }
+    }
+
+    return { success: true, deletedAttachmentId: attachmentId };
+  },
+
   // =========================================================================
   // FEEDBACK & RATINGS OPERATIONS (FR-SEEN-0007, UC-007)
   // =========================================================================

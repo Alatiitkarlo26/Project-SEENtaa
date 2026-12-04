@@ -205,6 +205,42 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleDeleteDisputeAttachment = (disputeId, attachmentId) => {
+    showConfirm({
+      title: 'Delete Resolution Picture Proof?',
+      message: 'This will remove the uploaded picture proof from both this dispute record and the public Inventory item.',
+      confirmText: 'Delete Photo',
+      type: 'danger',
+      onConfirm: async () => {
+        setUpdatingDisputeId(disputeId);
+        try {
+          await itemService.adminDeleteDisputeAttachment(disputeId, attachmentId);
+          setOverview((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              disputes: (prev.disputes || []).map((d) =>
+                d.id === disputeId
+                  ? { ...d, attachments: (d.attachments || []).filter((a) => a.id !== attachmentId) }
+                  : d
+              )
+            };
+          });
+          showToast('Picture proof removed from dispute and inventory.', 'success', 'Photo Deleted');
+          fetchOverview(true);
+        } catch (err) {
+          showAlert({
+            title: 'Delete Failed',
+            message: err.message || 'Failed to delete resolution picture proof.',
+            type: 'error'
+          });
+        } finally {
+          setUpdatingDisputeId(null);
+        }
+      }
+    });
+  };
+
   // Dispute actions
   const handleUpdateDispute = (disputeId, newStatus, unlockPost = false) => {
     const actionLabel = newStatus === 'Resolved' ? 'Resolve & Reunited' : (newStatus === 'UnderReview' ? 'Mark Under Review' : 'Dismiss Dispute');
@@ -535,19 +571,31 @@ export default function AdminDashboardPage() {
                         <span className="font-bold text-emerald-700 dark:text-emerald-400">Admin Resolution Picture Proofs (Synced to Inventory):</span>
                         <div className="mt-1.5 flex flex-wrap gap-2">
                           {d.attachments.map((att, idx) => (
-                            <a
-                              key={att.id || idx}
-                              href={att.attachment_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="block w-16 h-16 rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800 hover:ring-2 hover:ring-emerald-500 transition"
-                            >
-                              <img
-                                src={att.attachment_url}
-                                alt={`Dispute resolution proof ${idx + 1}`}
-                                className="w-full h-full object-cover"
-                              />
-                            </a>
+                            <div key={att.id || idx} className="relative group w-16 h-16">
+                              <a
+                                href={att.attachment_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block w-full h-full rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800 hover:ring-2 hover:ring-emerald-500 transition"
+                              >
+                                <img
+                                  src={att.attachment_url}
+                                  alt={`Dispute resolution proof ${idx + 1}`}
+                                  className="w-full h-full object-cover"
+                                />
+                              </a>
+                              {att.id && (
+                                <button
+                                  type="button"
+                                  title="Delete picture proof"
+                                  disabled={updatingDisputeId === d.id}
+                                  onClick={() => handleDeleteDisputeAttachment(d.id, att.id)}
+                                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-50 transition"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           ))}
                         </div>
                       </div>

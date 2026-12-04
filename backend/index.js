@@ -1410,6 +1410,20 @@ app.put('/api/disputes/:id/status', async (req, res) => {
   }
 });
 
+// 4. Admin deletes a resolution picture proof (removes from dispute & synced inventory post)
+app.delete('/api/disputes/:id/attachments/:attachmentId', async (req, res) => {
+  try {
+    await db.deleteDisputeAttachment(req.params.id, req.params.attachmentId);
+    res.json({
+      success: true,
+      message: 'Resolution picture proof deleted from dispute and inventory.'
+    });
+  } catch (err) {
+    console.error('Error deleting dispute attachment:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'Failed to delete resolution picture proof.' });
+  }
+});
+
 // =========================================================================
 // ADMIN AUDIT & OVERSIGHT ENDPOINTS (FR-SEEN-0008)
 // =========================================================================
