@@ -1748,7 +1748,8 @@ export const db = {
             .from('post_photos')
             .delete()
             .eq('post_id', postId)
-            .eq('photo_url', attachmentUrl);
+            .eq('photo_url', attachmentUrl)
+            .eq('is_primary', false);
           if (delPhotoErr) {
             console.error('[Supabase Error] post_photos delete for dispute proof failed:', delPhotoErr.message);
           }
@@ -1783,7 +1784,7 @@ export const db = {
       const posts = await readLocalJson(FOUND_POSTS_FILE);
       const pIdx = posts.findIndex((p) => p.id === postId);
       if (pIdx !== -1) {
-        posts[pIdx].photos = (posts[pIdx].photos || []).filter((p) => p.photo_url !== attachmentUrl);
+        posts[pIdx].photos = (posts[pIdx].photos || []).filter((p) => p.is_primary || p.photo_url !== attachmentUrl);
         await writeLocalJson(FOUND_POSTS_FILE, posts);
       }
     }

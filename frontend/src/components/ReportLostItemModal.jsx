@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { itemService } from '../services/itemService';
 import { compressImage } from '../utils/imageCompressor';
@@ -149,10 +150,10 @@ export default function ReportLostItemModal({ isOpen, onClose, onReportCreated }
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-5">
       <div
-        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-6 transition-all"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-auto max-h-[92vh] overflow-y-auto transition-all"
         role="dialog"
         aria-modal="true"
         aria-labelledby="lost-modal-title"
@@ -422,6 +423,7 @@ export default function ReportLostItemModal({ isOpen, onClose, onReportCreated }
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
