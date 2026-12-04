@@ -118,27 +118,48 @@ export const otpService = {
       sentAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       date: new Date().toLocaleDateString(),
       bodyHtml: `
-        <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 540px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <div style="display: flex; align-items: center; border-bottom: 2px solid #800000; padding-bottom: 12px; margin-bottom: 16px;">
-            <div style="background-color: #800000; color: #ffffff; padding: 6px 12px; font-weight: bold; border-radius: 4px; font-size: 16px;">SEENta</div>
-            <div style="margin-left: 12px; font-size: 13px; color: #64748b;">PUP Biñan Campus • Lost & Found System</div>
+        <div style="background-color: #f4f4f5; padding: 20px 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+          <div style="max-width: 520px; margin: auto; background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 14px; overflow: hidden;">
+            <div style="border-top: 3px solid #800000; background-color: #ffffff; border-bottom: 1px solid #f0f0f0; padding: 20px 26px 16px 26px; text-align: left;">
+              <div style="font-size: 20px; line-height: 1.1; color: #111111; letter-spacing: -0.4px;">
+                <strong style="font-weight: 900;">SEEN</strong><span style="font-weight: 400;">ta</span>
+              </div>
+              <div style="color: #737373; font-size: 11px; font-weight: 500; margin-top: 4px;">
+                PUP Bi&ntilde;an Campus &middot; Peer to Peer Lost &amp; Found
+              </div>
+            </div>
+            <div style="padding: 26px 26px 22px 26px; text-align: left;">
+              <p style="margin: 0 0 10px 0; font-size: 14.5px; color: #171717; font-weight: 600;">
+                Mabuhay, ${recipientName}!
+              </p>
+              <p style="margin: 0 0 20px 0; font-size: 13.5px; line-height: 1.6; color: #525252;">
+                You are verifying your account for the <strong style="color: #171717;">SEENta Peer to Peer Lost and Found Management System</strong> using your official PUP Webmail.
+              </p>
+              <div style="text-align: center; margin: 20px 0; background-color: #fafafa; border: 1px solid #e5e5e5; border-radius: 12px; padding: 22px 16px;">
+                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #737373; margin-bottom: 8px;">
+                  Single-Use Security Code
+                </div>
+                <div style="font-size: 34px; font-weight: 800; letter-spacing: 10px; color: #800000; font-family: 'Courier New', Courier, monospace; padding-left: 10px;">
+                  ${otp}
+                </div>
+                <div style="font-size: 11px; color: #737373; margin-top: 8px;">
+                  Valid for <strong style="color: #171717;">5 minutes</strong> &middot; Single use only
+                </div>
+              </div>
+              <div style="margin: 16px 0 0 0; background-color: #fef2f2; border-left: 3px solid #800000; border-radius: 6px; padding: 11px 14px; font-size: 11.5px; color: #7f1d1d; line-height: 1.5;">
+                <strong>Security Reminder:</strong> Never share this code with anyone. Campus administrators and security staff will never ask for your code.
+              </div>
+              <p style="margin: 18px 0 0 0; font-size: 11.5px; color: #737373; line-height: 1.5;">
+                If you did not request this verification code, please ignore this email or report to the Campus Security Office.
+              </p>
+            </div>
+            <div style="background-color: #fafafa; border-top: 1px solid #f0f0f0; padding: 14px 26px; text-align: center;">
+              <p style="margin: 0; font-size: 10.5px; color: #737373; line-height: 1.5;">
+                Polytechnic University of the Philippines<br/>
+                Bi&ntilde;an Campus &middot; Zapote, Bi&ntilde;an City, Laguna
+              </p>
+            </div>
           </div>
-          <p style="font-size: 15px;">Mabuhay, <strong>${recipientName}</strong>!</p>
-          <p style="font-size: 14px; line-height: 1.5; color: #334155;">
-            You are registering for an account on the <strong>SEENta Lost and Found Management System</strong> using your official PUP Webmail.
-          </p>
-          <div style="text-align: center; margin: 24px 0; background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 18px;">
-            <span style="font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #64748b; font-weight: 600;">Your 6-Digit OTP Code</span>
-            <div style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #800000; margin-top: 6px;">${otp}</div>
-            <p style="font-size: 12px; color: #94a3b8; margin-top: 8px;">This code will expire in <strong>5 minutes</strong>. Never share this code with anyone.</p>
-          </div>
-          <p style="font-size: 12px; color: #64748b; line-height: 1.4;">
-            If you did not request this verification, please ignore this email or contact the PUP Biñan Campus Security Office.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-          <p style="font-size: 11px; color: #94a3b8; text-align: center;">
-            Politeknikong Unibersidad ng Pilipinas — Sangay ng Biñan • Zapote, Biñan City, Laguna
-          </p>
         </div>
       `
     };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSystemDialog } from '../context/SystemDialogContext';
 import { itemService } from '../services/itemService';
@@ -21,15 +21,25 @@ import {
 } from 'lucide-react';
 import ScrollReveal from '../components/ScrollReveal';
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage({
+  initialTab = null,
+  targetDisputeId = null,
+  dispatchKey = null
+} = {}) {
   const { user, role } = useAuth();
   const { showToast, showAlert, showConfirm } = useSystemDialog();
 
-  const [activeTab, setActiveTab] = useState('disputes'); // 'disputes' | 'items' | 'reports' | 'ledger'
+  const [activeTab, setActiveTab] = useState(
+    initialTab && ['disputes', 'items', 'reports', 'ledger', 'monthly-logs'].includes(initialTab)
+      ? initialTab
+      : 'disputes'
+  ); // 'disputes' | 'items' | 'reports' | 'ledger' | 'monthly-logs'
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingDisputeId, setUpdatingDisputeId] = useState(null);
+  const [highlightedDisputeId, setHighlightedDisputeId] = useState(null);
+  const handledDispatchKeyRef = useRef(null);
 
   // Formal Notice Modal State
   const [contactModalOpen, setContactModalOpen] = useState(false);
@@ -98,6 +108,29 @@ export default function AdminDashboardPage() {
       };
     }
   }, [role, fetchOverview]);
+
+  useEffect(() => {
+    if (!dispatchKey || handledDispatchKeyRef.current === dispatchKey) return;
+    if (loading || !overview) return;
+
+    handledDispatchKeyRef.current = dispatchKey;
+
+    if (initialTab && ['disputes', 'items', 'reports', 'ledger', 'monthly-logs'].includes(initialTab)) {
+      setActiveTab(initialTab);
+    }
+
+    if (targetDisputeId) {
+      setActiveTab('disputes');
+      setHighlightedDisputeId(targetDisputeId);
+      setTimeout(() => {
+        const el = document.getElementById(`dispute-${targetDisputeId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 120);
+      setTimeout(() => setHighlightedDisputeId(null), 3500);
+    }
+  }, [dispatchKey, initialTab, targetDisputeId, loading, overview]);
 
   // If user is not admin, enforce RBAC protection
   if (role !== 'admin') {
@@ -512,7 +545,10 @@ export default function AdminDashboardPage() {
               .map((d) => (
                 <div
                   key={d.id}
-                  className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4"
+                  id={`dispute-${d.id}`}
+                  className={`p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-all duration-300 ${
+                    highlightedDisputeId === d.id ? 'ring-4 ring-rose-500/80 shadow-xl' : ''
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                     <div>
