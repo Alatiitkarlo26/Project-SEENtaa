@@ -326,6 +326,16 @@ export const itemService = {
     return data.dispute;
   },
 
+  async adminDeleteDisputeAttachment(disputeId, attachmentId) {
+    const res = await fetch(`${API_URL}/disputes/${disputeId}/attachments/${attachmentId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    const data = await safeJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to delete resolution picture proof');
+    return data;
+  },
+
   async adminContactUser(contactData) {
     const res = await fetch(`${API_URL}/admin/contact-user`, {
       method: 'POST',
