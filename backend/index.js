@@ -571,7 +571,7 @@ app.post('/api/send-otp', async (req, res) => {
         body: JSON.stringify({
           sender: {
             name: 'Project SEENta PUP Biñan',
-            email: process.env.SMTP_USER || 'karloalatiit0@gmail.com'
+            email: process.env.SMTP_USER || 'adminseentapupbc@gmail.com'
           },
           to: [{ email: cleanEmail, name: recipientName || 'Iskolar' }],
           subject,
@@ -771,7 +771,7 @@ ${bodyText}
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          sender: { name: 'Project SEENta PUP Biñan', email: process.env.SMTP_USER || 'karloalatiit0@gmail.com' },
+          sender: { name: 'Project SEENta PUP Biñan', email: process.env.SMTP_USER || 'adminseentapupbc@gmail.com' },
           to: [{ email: cleanEmail, name: recipientName }],
           subject,
           htmlContent: htmlBody,
