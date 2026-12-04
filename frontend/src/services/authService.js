@@ -96,8 +96,8 @@ export const authService = {
       firstName: userData.firstName || '',
       lastName: userData.lastName || '',
       fullName: userData.fullName || `${userData.lastName}, ${userData.firstName}`,
-      studentId: userData.studentId?.trim(),
-      contactNumber: userData.contactNumber?.trim(),
+      studentId: (userData.studentId || '').trim(),
+      contactNumber: (userData.contactNumber || '').trim(),
       role: userData.role || domainCheck.role
     };
 

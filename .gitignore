@@ -12,6 +12,9 @@ backend/node_modules/
 frontend/.env
 backend/.env
 *.env
+!staging.env
+!backend/staging.env
+!frontend/staging.env
 
 # Build outputs
 dist/

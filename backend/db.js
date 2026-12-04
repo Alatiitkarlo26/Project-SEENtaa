@@ -21,7 +21,8 @@ const FEEDBACK_FILE = path.join(DATA_DIR, 'feedback.json');
 import dns from 'dns';
 import { Agent, fetch as undiciFetch } from 'undici';
 import dotenv from 'dotenv';
-dotenv.config({ path: path.join(__dirname, '.env') });
+const targetEnvFile = process.env.ENV_FILE || '.env';
+dotenv.config({ path: path.join(__dirname, targetEnvFile), override: true });
 dotenv.config();
 
 // Initialize Supabase client if configured
@@ -349,8 +350,8 @@ export const db = {
       first_name: userData.firstName || '',
       last_name: userData.lastName || '',
       email: cleanEmail,
-      student_id: userData.studentId,
-      contact_number: userData.contactNumber,
+      student_id: (userData.studentId || '').trim(),
+      contact_number: (userData.contactNumber || '').trim(),
       password: userData.password,
       role: userData.role || (cleanEmail.endsWith('@pup.edu.ph') ? (cleanEmail.startsWith('security') ? 'admin' : 'faculty') : 'student'),
       role_title: userData.roleTitle || (cleanEmail.endsWith('@pup.edu.ph') ? (cleanEmail.startsWith('security') ? 'Campus Security Staff' : 'Faculty Member') : 'Student'),
@@ -1480,7 +1481,7 @@ export const db = {
       try {
         const { data, error } = await supabase
           .from('dispute_reports')
-          .select('*, reporter:users!reported_by_user_id(id, full_name, email, student_id), post:found_item_posts(*), transaction:transaction_records(*)')
+          .select('*, reporter:users!reported_by_user_id(id, full_name, email, student_id), post:found_item_posts(*), transaction:transaction_records(*), attachments:dispute_attachments(*)')
           .order('created_at', { ascending: false });
         if (error) throw error;
         return data || [];
@@ -1599,7 +1600,7 @@ export const db = {
     return newDispute;
   },
 
-  async updateDisputeStatus(disputeId, status, resolutionNotes = '', unlockPost = false) {
+  async updateDisputeStatus(disputeId, status, resolutionNotes = '', unlockPost = false, proofPhotos = []) {
     const validStatuses = ['Disputed', 'UnderReview', 'Resolved', 'Dismissed'];
     if (!validStatuses.includes(status)) {
       throw new Error(`Invalid dispute status: ${status}`);
@@ -1611,6 +1612,16 @@ export const db = {
       resolved_at: (status === 'Resolved' || status === 'Dismissed') ? new Date().toISOString() : null
     };
 
+    const uploadedProofUrls = [];
+    for (let idx = 0; idx < (proofPhotos || []).length; idx++) {
+      const storedUrl = await uploadBase64ToStorage(
+        proofPhotos[idx],
+        'disputes',
+        `${disputeId}_res_${idx}_${Date.now()}`
+      );
+      if (storedUrl) uploadedProofUrls.push(storedUrl);
+    }
+
     let updatedDispute = null;
     if (supabase) {
       try {
@@ -1618,10 +1629,34 @@ export const db = {
           .from('dispute_reports')
           .update(updates)
           .eq('id', disputeId)
-          .select('*, reporter:users!reported_by_user_id(id, full_name, email, student_id), post:found_item_posts(*)')
+          .select('*, reporter:users!reported_by_user_id(id, full_name, email, student_id), post:found_item_posts(*), attachments:dispute_attachments(*)')
           .single();
         if (error) throw error;
         updatedDispute = data;
+
+        if (uploadedProofUrls.length > 0) {
+          const disputeAttRows = uploadedProofUrls.map((url, idx) => ({
+            id: `datt_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+            dispute_id: disputeId,
+            attachment_url: url,
+            created_at: new Date().toISOString()
+          }));
+          const { error: dattErr } = await supabase.from('dispute_attachments').insert(disputeAttRows);
+          if (dattErr) console.error('[Supabase Error] dispute_attachments insert failed:', dattErr.message);
+          updatedDispute.attachments = [...(updatedDispute.attachments || []), ...disputeAttRows];
+
+          if (data.post_id) {
+            const postPhotoRows = uploadedProofUrls.map((url, idx) => ({
+              id: `photo_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+              post_id: data.post_id,
+              photo_url: url,
+              is_primary: false,
+              created_at: new Date().toISOString()
+            }));
+            const { error: photoErr } = await supabase.from('post_photos').insert(postPhotoRows);
+            if (photoErr) console.error('[Supabase Error] post_photos insert for dispute proof failed:', photoErr.message);
+          }
+        }
 
         if (unlockPost && data.post_id) {
           const newPostStatus = status === 'Resolved' ? 'Reunited' : 'AvailableForClaim';
@@ -1635,9 +1670,37 @@ export const db = {
       const disputes = await readLocalJson(DISPUTES_FILE);
       const idx = disputes.findIndex(d => d.id === disputeId);
       if (idx !== -1) {
-        disputes[idx] = { ...disputes[idx], ...updates };
+        const existingAtts = disputes[idx].attachments || [];
+        const newAtts = uploadedProofUrls.map((url, i) => ({
+          id: `datt_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
+          dispute_id: disputeId,
+          attachment_url: url,
+          created_at: new Date().toISOString()
+        }));
+        disputes[idx] = {
+          ...disputes[idx],
+          ...updates,
+          attachments: [...existingAtts, ...newAtts]
+        };
         await writeLocalJson(DISPUTES_FILE, disputes);
         updatedDispute = disputes[idx];
+
+        if (uploadedProofUrls.length > 0 && updatedDispute.post_id) {
+          const posts = await readLocalJson(FOUND_POSTS_FILE);
+          const pIdx = posts.findIndex(p => p.id === updatedDispute.post_id);
+          if (pIdx !== -1) {
+            const newPostPhotos = uploadedProofUrls.map((url, i) => ({
+              id: `photo_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
+              post_id: updatedDispute.post_id,
+              photo_url: url,
+              is_primary: false,
+              created_at: new Date().toISOString()
+            }));
+            posts[pIdx].photos = [...(posts[pIdx].photos || []), ...newPostPhotos];
+            await writeLocalJson(FOUND_POSTS_FILE, posts);
+          }
+        }
+
         if (unlockPost && updatedDispute.post_id) {
           await this.updateFoundPostStatus(updatedDispute.post_id, status === 'Resolved' ? 'Reunited' : 'AvailableForClaim');
         }

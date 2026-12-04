@@ -306,11 +306,20 @@ export const itemService = {
     return data.data;
   },
 
-  async adminUpdateDisputeStatus(disputeId, status, resolutionNotes = '', unlockPost = false) {
+  async adminGetMonthlyLogs() {
+    const res = await fetch(`${API_URL}/admin/monthly-logs`, {
+      headers: getAuthHeaders()
+    });
+    const data = await safeJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to fetch monthly blast logs');
+    return data;
+  },
+
+  async adminUpdateDisputeStatus(disputeId, status, resolutionNotes = '', unlockPost = false, proofPhotos = []) {
     const res = await fetch(`${API_URL}/disputes/${disputeId}/status`, {
       method: 'PUT',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ status, resolutionNotes, unlockPost })
+      body: JSON.stringify({ status, resolutionNotes, unlockPost, proofPhotos })
     });
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to update dispute status');
