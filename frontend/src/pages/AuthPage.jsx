@@ -49,6 +49,17 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
 
+  // Forgot Password State
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState('email'); // 'email' | 'new-password'
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtpCode, setForgotOtpCode] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [isResetOtpModalOpen, setIsResetOtpModalOpen] = useState(false);
+  const [loginNotice, setLoginNotice] = useState('');
+
   const switchView = (newView) => {
     setDirection(newView === 'register' ? 'right' : 'left');
     setView(newView);
@@ -277,6 +288,12 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
                   </div>
                 )}
 
+                {loginNotice && (
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl text-xs text-emerald-700 dark:text-emerald-300 font-medium text-center">
+                    {loginNotice}
+                  </div>
+                )}
+
                 {/* Email Field */}
                 <div>
                   <label className="block text-xs sm:text-[13px] font-semibold text-black dark:text-slate-200 mb-1.5 ml-1.5">
@@ -299,9 +316,19 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
                     <label className="block text-xs sm:text-[13px] font-semibold text-black dark:text-slate-200">
                       Password
                     </label>
-                    <span className="text-[10px] text-neutral-400 dark:text-slate-500 font-mono">
-                      Min. 6 characters
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotEmail(loginEmail.trim());
+                        setForgotStep('email');
+                        setForgotError('');
+                        setForgotNewPassword('');
+                        setForgotModalOpen(true);
+                      }}
+                      className="text-[11px] font-semibold text-theme hover:underline cursor-pointer"
+                    >
+                      Forgot Password?
+                    </button>
                   </div>
                   <div className="relative">
                     <input
@@ -563,7 +590,7 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
         </div>
       </div>
 
-      {/* Clean Modern OTP Modal */}
+      {/* Clean Modern OTP Modal (Registration) */}
       <OTPModal
         email={regData.email}
         recipientName={`${regData.firstName} ${regData.lastName}`}
@@ -571,6 +598,143 @@ export default function AuthPage({ defaultView = 'login', onAuthSuccess, isAdmin
         onClose={() => setIsOtpModalOpen(false)}
         onVerified={handleOtpVerified}
       />
+
+      {/* Clean Modern OTP Modal (Password Reset) */}
+      <OTPModal
+        email={forgotEmail}
+        recipientName="Iskolar"
+        isOpen={isResetOtpModalOpen}
+        onClose={() => setIsResetOtpModalOpen(false)}
+        onVerified={(verifiedCode) => {
+          setIsResetOtpModalOpen(false);
+          setForgotOtpCode(verifiedCode || '');
+          setForgotStep('new-password');
+          setForgotModalOpen(true);
+        }}
+      />
+
+      {/* Forgot Password Modal */}
+      {forgotModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 p-6 sm:p-7 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Reset Password</h3>
+              <button
+                type="button"
+                onClick={() => setForgotModalOpen(false)}
+                className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            {forgotError && (
+              <div className="p-2.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 rounded-xl text-xs text-rose-600 dark:text-rose-300">
+                {forgotError}
+              </div>
+            )}
+
+            {forgotStep === 'email' ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotError('');
+                  const clean = forgotEmail.trim().toLowerCase();
+                  const check = authService.validateUniversityDomain(clean);
+                  if (!check.isValid) {
+                    setForgotError(check.error);
+                    return;
+                  }
+                  setForgotLoading(true);
+                  try {
+                    const existsCheck = await authService.checkEmail(clean);
+                    if (!existsCheck.exists) {
+                      setForgotError('No account is registered with this university email.');
+                      setForgotLoading(false);
+                      return;
+                    }
+                    await otpService.sendOTP(clean, 'Iskolar');
+                    setForgotModalOpen(false);
+                    setIsResetOtpModalOpen(true);
+                  } catch (err) {
+                    setForgotError(err.message || 'Failed to send reset OTP.');
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Enter your official PUP Webmail to receive a 6-digit verification code.
+                </p>
+                <input
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="name@iskolarngbayan.pup.edu.ph"
+                  required
+                  className="w-full px-4 py-2.5 bg-white dark:bg-slate-800 border border-neutral-300 dark:border-slate-700 rounded-full text-xs text-black dark:text-white focus:outline-none focus:border-theme"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="w-full py-2.5 bg-theme hover:bg-theme-hover text-white font-semibold rounded-full text-xs transition cursor-pointer disabled:opacity-60"
+                >
+                  {forgotLoading ? 'Sending OTP...' : 'Send Verification Code'}
+                </button>
+              </form>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotError('');
+                  if (forgotNewPassword.length < 6) {
+                    setForgotError('New password must be at least 6 characters.');
+                    return;
+                  }
+                  setForgotLoading(true);
+                  try {
+                    await authService.resetPassword({
+                      email: forgotEmail.trim().toLowerCase(),
+                      otp: forgotOtpCode,
+                      newPassword: forgotNewPassword
+                    });
+                    setForgotModalOpen(false);
+                    setLoginEmail(forgotEmail.trim().toLowerCase());
+                    setLoginPassword('');
+                    setLoginNotice('Password updated! You can now sign in with your new password.');
+                  } catch (err) {
+                    setForgotError(err.message || 'Failed to reset password.');
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  OTP verified for <strong>{forgotEmail}</strong>. Enter your new password below.
+                </p>
+                <input
+                  type="password"
+                  value={forgotNewPassword}
+                  onChange={(e) => setForgotNewPassword(e.target.value)}
+                  placeholder="New password (min. 6 characters)"
+                  minLength={6}
+                  required
+                  className="w-full px-4 py-2.5 bg-white dark:bg-slate-800 border border-neutral-300 dark:border-slate-700 rounded-full text-xs text-black dark:text-white focus:outline-none focus:border-theme"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="w-full py-2.5 bg-theme hover:bg-theme-hover text-white font-semibold rounded-full text-xs transition cursor-pointer disabled:opacity-60"
+                >
+                  {forgotLoading ? 'Updating Password...' : 'Save New Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Terms & Conditions / Privacy Policy Modal Card */}
       <TermsPrivacyModal

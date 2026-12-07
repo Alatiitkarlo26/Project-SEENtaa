@@ -23,6 +23,22 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'seenta_jwt_pup_binan_super_secure_secret_2026';
 
+// Fail-loud startup configuration check in production (non-staging)
+if (process.env.NODE_ENV === 'production' && process.env.STAGING_MODE !== 'true') {
+  const missingProd = [];
+  if (!process.env.SUPABASE_URL) missingProd.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_KEY) missingProd.push('SUPABASE_SECRET_KEY');
+  if (missingProd.length > 0) {
+    throw new Error(`[Startup Config Error] Missing required production env vars: ${missingProd.join(', ')}`);
+  }
+  if (!process.env.JWT_SECRET) {
+    console.warn('[SECURITY WARNING] JWT_SECRET is not explicitly set in production environment; set JWT_SECRET in Render/Vercel.');
+    if (process.env.STRICT_CONFIG === 'true') {
+      throw new Error('[Startup Config Error] JWT_SECRET is required when STRICT_CONFIG=true');
+    }
+  }
+}
+
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
@@ -59,6 +75,23 @@ function authenticateToken(req, res, next) {
     }
     next();
   });
+}
+
+function requireAuth(req, res, next) {
+  if (!req.user || !req.user.id) {
+    return res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
+  }
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.user || !req.user.id) {
+    return res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
+  }
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'Forbidden: Administrator access required.' });
+  }
+  next();
 }
 
 app.use(authenticateToken);
@@ -113,6 +146,33 @@ function checkRateLimit(email) {
   emailRateLimits.set(email, timestamps);
   return true;
 }
+
+const routeRateBuckets = new Map();
+function createRateLimiter({ windowMs = 5 * 60 * 1000, maxAttempts = 30, message = 'Too many requests. Please wait a moment and try again.' } = {}) {
+  return (req, res, next) => {
+    const key = `${req.path}:${req.ip || req.headers['x-forwarded-for'] || 'unknown'}`;
+    const now = Date.now();
+    const hits = (routeRateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (hits.length >= maxAttempts) {
+      return res.status(429).json({ success: false, error: message });
+    }
+    hits.push(now);
+    routeRateBuckets.set(key, hits);
+    next();
+  };
+}
+
+const authRouteLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 25,
+  message: 'Too many authentication attempts. Please wait 5 minutes before trying again.'
+});
+
+const actionRouteLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 30,
+  message: 'Too many submissions in a short time. Please wait a few minutes.'
+});
 
 // -------------------------------------------------------------
 // Configure Nodemailer Transporter
@@ -185,7 +245,7 @@ app.get('/api/users', async (req, res) => {
 });
 
 // 2. Register a new user into the database
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authRouteLimiter, async (req, res) => {
   try {
     const { email, password, firstName, lastName, fullName, studentId, contactNumber, role, otp } = req.body;
 
@@ -237,7 +297,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 // 3. Log in against the database
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authRouteLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -330,8 +390,47 @@ app.post('/api/auth/verify-otp', (req, res) => {
   res.json({ valid: true, message: 'OTP verified successfully.' });
 });
 
+// 4b. Self-service password reset via verified OTP
+app.post('/api/auth/reset-password', authRouteLimiter, async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ success: false, error: 'Email, OTP code, and new password are required.' });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ success: false, error: 'New password must be at least 6 characters.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const record = activeOTPs.get(cleanEmail);
+    if (!record || Date.now() > record.expiresAt || record.code !== String(otp).trim()) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired OTP verification code.' });
+    }
+
+    const user = await db.findUserByEmail(cleanEmail);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'No account registered with this university email.' });
+    }
+
+    activeOTPs.delete(cleanEmail);
+    const secureHash = hashPassword(String(newPassword));
+    await db.updateUser(user.id, { password: secureHash });
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully! You may now sign in with your new password.'
+    });
+  } catch (err) {
+    console.error('Reset password error:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'Failed to reset password.' });
+  }
+});
+
 // 5. Update a user in the database
-app.put('/api/users/:id', async (req, res) => {
+app.put('/api/users/:id', requireAuth, async (req, res) => {
+  if (req.user.role !== 'admin' && req.user.id !== req.params.id) {
+    return res.status(403).json({ error: 'Forbidden: You can only update your own profile.' });
+  }
   try {
     const updates = { ...req.body };
     if (updates.password) {
@@ -811,7 +910,7 @@ app.get('/api/items/found/:id', async (req, res) => {
 });
 
 // 3. Create a new found item post (includes automated matching check)
-app.post('/api/items/found', async (req, res) => {
+app.post('/api/items/found', requireAuth, async (req, res) => {
   try {
     const {
       finderId,
@@ -903,7 +1002,7 @@ app.get('/api/items/lost/:id', async (req, res) => {
 });
 
 // 3. Create a new lost item report (includes automated matching check)
-app.post('/api/items/lost', async (req, res) => {
+app.post('/api/items/lost', requireAuth, async (req, res) => {
   try {
     const {
       userId,
@@ -964,13 +1063,14 @@ app.post('/api/items/lost', async (req, res) => {
 // =========================================================================
 
 // 1. Get user notifications
-app.get('/api/notifications', async (req, res) => {
+app.get('/api/notifications', requireAuth, async (req, res) => {
   try {
     const { userId } = req.query;
-    if (!userId) {
-      return res.status(400).json({ success: false, error: 'Query parameter userId is required.' });
+    const targetUserId = userId || req.user.id;
+    if (req.user.role !== 'admin' && targetUserId !== req.user.id) {
+      return res.status(403).json({ success: false, error: 'Forbidden: Cannot read another user\'s notifications.' });
     }
-    const notifs = await db.getNotifications(userId);
+    const notifs = await db.getNotifications(targetUserId);
     res.json({ success: true, count: notifs.length, notifications: notifs });
   } catch (err) {
     console.error('Error fetching notifications:', err.message);
@@ -979,7 +1079,7 @@ app.get('/api/notifications', async (req, res) => {
 });
 
 // 2. Mark notification as read
-app.put('/api/notifications/:id/read', async (req, res) => {
+app.put('/api/notifications/:id/read', requireAuth, async (req, res) => {
   try {
     const updated = await db.markNotificationRead(req.params.id);
     res.json({ success: true, notification: updated });
@@ -990,13 +1090,13 @@ app.put('/api/notifications/:id/read', async (req, res) => {
 });
 
 // 3. Mark all notifications as read for a user
-app.put('/api/notifications/read-all', async (req, res) => {
+app.put('/api/notifications/read-all', requireAuth, async (req, res) => {
   try {
-    const { userId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ success: false, error: 'Field userId is required.' });
+    const targetUserId = req.body?.userId || req.user.id;
+    if (req.user.role !== 'admin' && targetUserId !== req.user.id) {
+      return res.status(403).json({ success: false, error: 'Forbidden.' });
     }
-    await db.markAllNotificationsRead(userId);
+    await db.markAllNotificationsRead(targetUserId);
     res.json({ success: true, message: 'All notifications marked as read.' });
   } catch (err) {
     console.error('Error marking all notifications read:', err.message);
@@ -1005,7 +1105,7 @@ app.put('/api/notifications/read-all', async (req, res) => {
 });
 
 // 4. Delete a specific notification
-app.delete('/api/notifications/:id', async (req, res) => {
+app.delete('/api/notifications/:id', requireAuth, async (req, res) => {
   try {
     await db.deleteNotification(req.params.id);
     res.json({ success: true, message: 'Notification deleted.' });
@@ -1046,7 +1146,7 @@ app.get('/api/claims/:id', async (req, res) => {
 });
 
 // 3. Submit proof of ownership claim
-app.post('/api/claims', async (req, res) => {
+app.post('/api/claims', requireAuth, actionRouteLimiter, async (req, res) => {
   try {
     const { postId, post_id, claimantId, claimant_id, proofDescription, proof_description, serialNumber, serial_number } = req.body;
     const actualPostId = postId || post_id;
@@ -1101,7 +1201,7 @@ app.post('/api/claims', async (req, res) => {
 });
 
 // 4. Finder approves or rejects a claim
-app.put('/api/claims/:id/status', async (req, res) => {
+app.put('/api/claims/:id/status', requireAuth, async (req, res) => {
   try {
     const { status, rejectionReason } = req.body;
     if (!status || !['Approved', 'Rejected', 'Canceled'].includes(status)) {
@@ -1163,9 +1263,16 @@ app.put('/api/claims/:id/status', async (req, res) => {
 // IN-APP MEETUP COORDINATION CHAT (FR-SEEN-0004)
 // =========================================================================
 
-// 1. Get messages for a claim
-app.get('/api/messages/:claimId', async (req, res) => {
+// 1. Get messages for a claim (participants or admin only)
+app.get('/api/messages/:claimId', requireAuth, async (req, res) => {
   try {
+    if (req.user.role !== 'admin') {
+      const claim = await db.getClaimById(req.params.claimId);
+      const post = claim ? await db.getFoundPostById(claim.post_id) : null;
+      if (claim && claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
+        return res.status(403).json({ success: false, error: 'Access denied: You are not a participant in this claim.' });
+      }
+    }
     const msgs = await db.getMessages(req.params.claimId);
     res.json({ success: true, count: msgs.length, messages: msgs });
   } catch (err) {
@@ -1174,8 +1281,8 @@ app.get('/api/messages/:claimId', async (req, res) => {
   }
 });
 
-// 2. Post a message
-app.post('/api/messages', async (req, res) => {
+// 2. Post a message (participants or admin only)
+app.post('/api/messages', requireAuth, async (req, res) => {
   try {
     const { claimId, claim_id, senderId, sender_id, messageText, message_text } = req.body;
     const actualClaimId = claimId || claim_id;
@@ -1184,6 +1291,13 @@ app.post('/api/messages', async (req, res) => {
 
     if (!actualClaimId || !actualSenderId || !text) {
       return res.status(400).json({ success: false, error: 'claimId, senderId, and messageText are required.' });
+    }
+    if (req.user.role !== 'admin') {
+      const claim = await db.getClaimById(actualClaimId);
+      const post = claim ? await db.getFoundPostById(claim.post_id) : null;
+      if (claim && claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
+        return res.status(403).json({ success: false, error: 'Access denied: You are not a participant in this claim.' });
+      }
     }
 
     const msg = await db.createMessage({
@@ -1215,7 +1329,7 @@ app.get('/api/transactions', async (req, res) => {
 });
 
 // 2. Mutual turnover confirmation
-app.post('/api/transactions/confirm', async (req, res) => {
+app.post('/api/transactions/confirm', requireAuth, async (req, res) => {
   try {
     const { postId, post_id, claimId, claim_id, userId, user_id, campusLocation } = req.body;
     const actualPostId = postId || post_id;
@@ -1310,7 +1424,7 @@ app.get('/api/disputes', async (req, res) => {
 });
 
 // 2. Submit a false claim dispute
-app.post('/api/disputes', async (req, res) => {
+app.post('/api/disputes', requireAuth, actionRouteLimiter, async (req, res) => {
   try {
     const { transactionId, transaction_id, postId, post_id, reportedByUserId, reported_by_user_id, reason, evidenceDescription } = req.body;
     const actualTxId = transactionId || transaction_id;
@@ -1383,7 +1497,7 @@ app.post('/api/disputes', async (req, res) => {
 });
 
 // 3. Admin updates dispute status (Arbitration & Resolution)
-app.put('/api/disputes/:id/status', async (req, res) => {
+app.put('/api/disputes/:id/status', requireAdmin, async (req, res) => {
   try {
     const { status, resolutionNotes, unlockPost, proofPhotos } = req.body;
     if (!status) {
@@ -1411,7 +1525,7 @@ app.put('/api/disputes/:id/status', async (req, res) => {
 });
 
 // 4. Admin deletes a resolution picture proof (removes from dispute & synced inventory post)
-app.delete('/api/disputes/:id/attachments/:attachmentId', async (req, res) => {
+app.delete('/api/disputes/:id/attachments/:attachmentId', requireAdmin, async (req, res) => {
   try {
     await db.deleteDisputeAttachment(req.params.id, req.params.attachmentId);
     res.json({
@@ -1429,7 +1543,7 @@ app.delete('/api/disputes/:id/attachments/:attachmentId', async (req, res) => {
 // =========================================================================
 
 // 1. Admin overview (All items, reports, transactions, disputes, users)
-app.get('/api/admin/overview', async (req, res) => {
+app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
     const [foundPosts, lostReports, transactions, disputes, users] = await Promise.all([
       db.getFoundPosts(),
@@ -1470,7 +1584,7 @@ app.get('/api/admin/overview', async (req, res) => {
 });
 
 // 2. Admin formal communication notice to student
-app.post('/api/admin/contact-user', async (req, res) => {
+app.post('/api/admin/contact-user', requireAdmin, async (req, res) => {
   try {
     const { userId, subject, message, formalNoticeType, referenceItemId } = req.body;
     if (!userId || !message) {
@@ -1544,7 +1658,7 @@ app.get('/api/feedback', async (req, res) => {
 });
 
 // 2. Submit feedback & rating
-app.post('/api/feedback', async (req, res) => {
+app.post('/api/feedback', requireAuth, async (req, res) => {
   try {
     const { transactionId, raterId, ratedUserId, rating, comments } = req.body;
     if (!transactionId || !raterId || !ratedUserId || !rating) {
@@ -1610,7 +1724,7 @@ async function runEndOfMonthMissingItemsBlast() {
   const { isEndOfMonth, monthKey } = getManilaDateParts();
   if (!isEndOfMonth) return;
 
-  const existingLogs = readMonthlyBlastLogs();
+  const existingLogs = await db.getMonthlyBlastLogs();
   if (existingLogs.some((l) => l.monthKey === monthKey && l.status === 'Completed')) {
     return; // Already executed for this month
   }
@@ -1688,8 +1802,7 @@ async function runEndOfMonthMissingItemsBlast() {
       mailerMode: lastMailerMode
     };
 
-    const updatedLogs = [logEntry, ...existingLogs];
-    writeMonthlyBlastLogs(updatedLogs);
+    await db.createMonthlyBlastLog(logEntry);
     console.log(`[Monthly Blast] Completed ${monthKey}: ${activeMissing.length} missing items, ${emailsDispatched}/${campusRecipients.length} emails dispatched.`);
   } catch (err) {
     console.error('[Monthly Blast Error]', err.message);
@@ -1699,11 +1812,12 @@ async function runEndOfMonthMissingItemsBlast() {
 }
 
 // Read-only Admin endpoint to view automated end-of-month schedule & execution logs
-app.get('/api/admin/monthly-logs', async (req, res) => {
+app.get('/api/admin/monthly-logs', requireAdmin, async (req, res) => {
   try {
-    const [lostReports, users] = await Promise.all([
+    const [lostReports, users, logs] = await Promise.all([
       db.getLostReports(),
-      db.getUsers()
+      db.getUsers(),
+      db.getMonthlyBlastLogs()
     ]);
 
     const activeMissing = (lostReports || []).filter(
@@ -1716,7 +1830,6 @@ app.get('/api/admin/monthly-logs', async (req, res) => {
           u.email.toLowerCase().endsWith('@pup.edu.ph'))
     );
     const { monthKey, isEndOfMonth, nextEndOfMonthDate } = getManilaDateParts();
-    const logs = readMonthlyBlastLogs();
 
     res.json({
       success: true,

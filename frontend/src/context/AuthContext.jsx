@@ -32,6 +32,9 @@ export function AuthProvider({ children }) {
     authService.logout();
     setIsNewUser(false);
     setUser(null);
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.replaceState(null, '', '/');
+    }
   };
 
   const switchAccount = (demoUser) => {

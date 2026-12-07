@@ -1,0 +1,45 @@
+name: Project SEENta CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm run install:all
+
+      - name: Backend syntax checks
+        run: |
+          node -c backend/index.js
+          node -c backend/db.js
+          node -c backend/start-staging.mjs
+
+      - name: Frontend lint
+        run: npm run lint --prefix frontend
+
+      - name: Frontend production build
+        run: npm run build --prefix frontend
+
+      - name: Staging API smoke & auth guard check
+        run: |
+          node backend/start-staging.mjs &
+          SERVER_PID=$!
+          sleep 3
+          curl -sf http://localhost:5000/api/status | grep -q '"status":"online"'
+          ADMIN_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/api/admin/overview)
+          echo "Unauthenticated /api/admin/overview HTTP code: $ADMIN_CODE"
+          test "$ADMIN_CODE" = "401"
+          kill $SERVER_PID || true

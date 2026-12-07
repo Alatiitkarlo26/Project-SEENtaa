@@ -318,7 +318,7 @@ export default function InventoryPage({
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="text-[11px] font-medium text-slate-400 shrink-0 mr-1 flex items-center gap-1 select-none">
               <Filter className="w-3 h-3" />
               Category:

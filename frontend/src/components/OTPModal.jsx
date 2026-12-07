@@ -131,7 +131,7 @@ export default function OTPModal({ email, recipientName, isOpen, onClose, onVeri
     setIsVerifying(false);
 
     if (result.valid) {
-      onVerified();
+      onVerified(code);
     } else {
       setError(result.error || 'Invalid code. Please try again.');
     }

@@ -64,7 +64,7 @@ export const itemService = {
   async createFoundPost(postData, photoUrls = []) {
     const res = await fetch(`${API_URL}/items/found`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ ...postData, photoUrls })
     });
     const data = await safeJson(res);
@@ -98,7 +98,7 @@ export const itemService = {
   async createLostReport(reportData) {
     const res = await fetch(`${API_URL}/items/lost`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(reportData)
     });
     const data = await safeJson(res);
@@ -111,7 +111,9 @@ export const itemService = {
   // =========================================================================
   async getNotifications(userId) {
     if (!userId) return [];
-    const res = await fetch(`${API_URL}/notifications?userId=${encodeURIComponent(userId)}`);
+    const res = await fetch(`${API_URL}/notifications?userId=${encodeURIComponent(userId)}`, {
+      headers: getAuthHeaders()
+    });
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to fetch notifications');
     return data.notifications || [];
@@ -119,7 +121,8 @@ export const itemService = {
 
   async markNotificationRead(id) {
     const res = await fetch(`${API_URL}/notifications/${id}/read`, {
-      method: 'PUT'
+      method: 'PUT',
+      headers: getAuthHeaders()
     });
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to update notification status');
@@ -129,7 +132,7 @@ export const itemService = {
   async markAllNotificationsRead(userId) {
     const res = await fetch(`${API_URL}/notifications/read-all`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ userId })
     });
     const data = await safeJson(res);

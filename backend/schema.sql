@@ -198,6 +198,24 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 -- ------------------------------------------------------------------------------
+-- 12b. MONTHLY BLAST LOGS TABLE (Automated End-of-Month Missing Items Digest)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS monthly_blast_logs (
+  id TEXT PRIMARY KEY,
+  month_key TEXT NOT NULL,
+  executed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  trigger_type TEXT NOT NULL DEFAULT 'Automated End-of-Month Scheduler',
+  status TEXT NOT NULL DEFAULT 'Completed',
+  missing_items_count INTEGER NOT NULL DEFAULT 0,
+  missing_items_summary JSONB DEFAULT '[]'::jsonb,
+  recipients_total INTEGER NOT NULL DEFAULT 0,
+  emails_dispatched INTEGER NOT NULL DEFAULT 0,
+  emails_failed INTEGER NOT NULL DEFAULT 0,
+  mailer_mode TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------------------------
 -- 13. PERFORMANCE INDEXES
 -- ------------------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_found_posts_category ON found_item_posts(category);

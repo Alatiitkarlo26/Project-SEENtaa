@@ -228,5 +228,18 @@ export const authService = {
    */
   logout() {
     localStorage.removeItem(SESSION_STORAGE_KEY);
+  },
+
+  async resetPassword({ email, otp, newPassword }) {
+    const response = await fetch(`${API_URL}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp, newPassword })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to reset password.');
+    }
+    return data;
   }
 };

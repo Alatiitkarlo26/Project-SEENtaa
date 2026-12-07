@@ -17,6 +17,7 @@ const MESSAGES_FILE = path.join(DATA_DIR, 'messages.json');
 const TRANSACTIONS_FILE = path.join(DATA_DIR, 'transactions.json');
 const DISPUTES_FILE = path.join(DATA_DIR, 'disputes.json');
 const FEEDBACK_FILE = path.join(DATA_DIR, 'feedback.json');
+const MONTHLY_BLAST_LOGS_FILE = path.join(DATA_DIR, 'monthly_blast_logs.json');
 
 import dns from 'dns';
 import { Agent, fetch as undiciFetch } from 'undici';
@@ -1790,6 +1791,67 @@ export const db = {
     }
 
     return { success: true, deletedAttachmentId: attachmentId };
+  },
+
+  // =========================================================================
+  // MONTHLY BLAST LOGS (Automated End-of-Month Missing Items Digest)
+  // =========================================================================
+  async getMonthlyBlastLogs() {
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('monthly_blast_logs')
+          .select('*')
+          .order('executed_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          return data.map((row) => ({
+            id: row.id,
+            monthKey: row.month_key,
+            executedAt: row.executed_at,
+            triggerType: row.trigger_type,
+            status: row.status,
+            missingItemsCount: row.missing_items_count,
+            missingItemsSummary: row.missing_items_summary || [],
+            recipientsTotal: row.recipients_total,
+            emailsDispatched: row.emails_dispatched,
+            emailsFailed: row.emails_failed,
+            mailerMode: row.mailer_mode
+          }));
+        }
+      } catch (err) {
+        console.warn('[Supabase Fallback] getMonthlyBlastLogs:', err.message);
+      }
+    }
+    return await readLocalJson(MONTHLY_BLAST_LOGS_FILE);
+  },
+
+  async createMonthlyBlastLog(logEntry) {
+    if (supabase) {
+      try {
+        const row = {
+          id: logEntry.id,
+          month_key: logEntry.monthKey,
+          executed_at: logEntry.executedAt,
+          trigger_type: logEntry.triggerType,
+          status: logEntry.status,
+          missing_items_count: logEntry.missingItemsCount,
+          missing_items_summary: logEntry.missingItemsSummary || [],
+          recipients_total: logEntry.recipientsTotal,
+          emails_dispatched: logEntry.emailsDispatched,
+          emails_failed: logEntry.emailsFailed,
+          mailer_mode: logEntry.mailerMode
+        };
+        const { error } = await supabase.from('monthly_blast_logs').insert([row]);
+        if (!error) return logEntry;
+        console.warn('[Supabase Fallback] createMonthlyBlastLog:', error.message);
+      } catch (err) {
+        console.warn('[Supabase Fallback] createMonthlyBlastLog:', err.message);
+      }
+    }
+    const logs = await readLocalJson(MONTHLY_BLAST_LOGS_FILE);
+    logs.unshift(logEntry);
+    await writeLocalJson(MONTHLY_BLAST_LOGS_FILE, logs);
+    return logEntry;
   },
 
   // =========================================================================
