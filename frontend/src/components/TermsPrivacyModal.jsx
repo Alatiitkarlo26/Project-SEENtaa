@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export default function TermsPrivacyModal({
@@ -7,6 +9,15 @@ export default function TermsPrivacyModal({
   onToggleCheck,
   onAccept
 }) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleBackdropClick = (e) => {
@@ -24,15 +35,15 @@ export default function TermsPrivacyModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-fadeIn"
+      className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-labelledby="terms-modal-title"
     >
-      <div className="relative w-full max-w-2xl h-[92vh] max-h-[860px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-neutral-200/90 dark:border-slate-800 p-6 sm:p-8 flex flex-col overflow-hidden animate-slide-right">
+      <div className="relative w-full max-w-2xl h-[90dvh] sm:h-[92vh] max-h-[860px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-neutral-200/90 dark:border-slate-800 p-5 sm:p-8 flex flex-col overflow-hidden animate-slide-right">
         {/* Close Button ('X') */}
         <button
           type="button"
@@ -236,6 +247,7 @@ export default function TermsPrivacyModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

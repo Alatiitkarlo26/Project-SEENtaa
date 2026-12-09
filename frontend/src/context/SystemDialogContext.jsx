@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -134,10 +135,10 @@ export function SystemDialogProvider({ children }) {
       </div>
 
       {/* In-System Pop-up Dialog Modal (Confirm / Alert / Prompt) */}
-      {dialog && dialog.isOpen && (
-        <div className="fixed inset-0 z-[10000] overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-fadeIn">
+      {dialog && dialog.isOpen && createPortal(
+        <div className="fixed inset-0 z-[10000] overflow-y-auto overscroll-contain bg-black/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-5 animate-fadeIn">
           <div
-            className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[30px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-4"
+            className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[30px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-y-auto overscroll-contain max-h-[92dvh] my-auto"
             role="dialog"
           >
             {/* Header with Icon */}
@@ -208,7 +209,8 @@ export function SystemDialogProvider({ children }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </SystemDialogContext.Provider>
   );

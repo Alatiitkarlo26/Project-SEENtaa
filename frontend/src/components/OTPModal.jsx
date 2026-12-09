@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, X } from 'lucide-react';
 import { otpService } from '../services/otpService';
 
@@ -156,10 +157,10 @@ export default function OTPModal({ email, recipientName, isOpen, onClose, onVeri
     }
   };
 
-  return (
+  return createPortal(
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn font-sans">
-        <div className="bg-white dark:bg-slate-900 rounded-[32px] sm:rounded-[38px] shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 p-8 flex flex-col relative transition-colors">
+      <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fadeIn font-sans">
+        <div className="bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[38px] shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain touch-pan-y border border-slate-100 dark:border-slate-800 p-6 sm:p-8 flex flex-col relative my-auto transition-colors">
           {/* Close button */}
           <button
             type="button"
@@ -251,6 +252,7 @@ export default function OTPModal({ email, recipientName, isOpen, onClose, onVeri
           </p>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }
