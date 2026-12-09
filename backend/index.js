@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from './db.js';
+import { buildMonthlyDigestInnerHtml } from './emailDigest.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -263,10 +264,14 @@ app.post('/api/auth/register', authRouteLimiter, async (req, res) => {
       });
     }
 
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
     // Server-Side OTP verification check if OTP was passed
     if (otp) {
       const record = activeOTPs.get(cleanEmail);
-      if (!record || record.code !== otp.trim()) {
+      if (!record || Date.now() > record.expiresAt || record.code !== otp.trim()) {
         return res.status(400).json({ error: 'Invalid or expired OTP verification code.' });
       }
       activeOTPs.delete(cleanEmail); // Consume OTP upon successful verification
@@ -445,8 +450,11 @@ app.put('/api/users/:id', requireAuth, async (req, res) => {
   }
 });
 
-// 6. Delete a user from the database
-app.delete('/api/users/:id', async (req, res) => {
+// 6. Delete a user from the database (Self or Admin only)
+app.delete('/api/users/:id', requireAuth, async (req, res) => {
+  if (req.user.role !== 'admin' && req.user.id !== req.params.id) {
+    return res.status(403).json({ success: false, error: 'Forbidden: You can only delete your own account.' });
+  }
   try {
     await db.deleteUser(req.params.id);
     res.json({ success: true, message: 'User deleted from database.' });
@@ -778,7 +786,7 @@ function buildFrontendActionUrl(routePath = '/', params = {}) {
   return `${base}${normalizedPath}${qs ? `?${qs}` : ''}`;
 }
 
-async function sendNotificationEmail({ to, recipientName = 'Iskolar', subject, heading, bodyText, actionText, actionUrl }) {
+async function sendNotificationEmail({ to, recipientName = 'Iskolar', subject, heading, bodyText, customInnerHtml, actionText, actionUrl }) {
   if (!to) return { success: false, error: 'Recipient email missing' };
 
   const cleanEmail = to.trim().toLowerCase();
@@ -809,7 +817,7 @@ async function sendNotificationEmail({ to, recipientName = 'Iskolar', subject, h
       <h2 style="margin: 0 0 14px 0; font-size: 17px; color: #800000; font-weight: 700; letter-spacing: -0.2px;">
         ${heading || subject}
       </h2>
-      <div style="margin: 0 0 20px 0; font-size: 13.5px; line-height: 1.65; color: #525252; white-space: pre-line;">${bodyText}</div>
+      ${customInnerHtml || `<div style="margin: 0 0 20px 0; font-size: 13.5px; line-height: 1.65; color: #525252; white-space: pre-line;">${bodyText}</div>`}
       ${actionText ? `
       <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 22px 0 4px 0;">
         <tr>
@@ -1150,13 +1158,39 @@ app.post('/api/claims', requireAuth, actionRouteLimiter, async (req, res) => {
   try {
     const { postId, post_id, claimantId, claimant_id, proofDescription, proof_description, serialNumber, serial_number } = req.body;
     const actualPostId = postId || post_id;
-    const actualClaimantId = claimantId || claimant_id || req.user?.id;
-    const actualProof = proofDescription || proof_description;
+    const requestedClaimantId = claimantId || claimant_id;
+    const actualClaimantId = req.user.role === 'admin' && requestedClaimantId ? requestedClaimantId : req.user.id;
+    const actualProof = (proofDescription || proof_description || '').trim();
 
     if (!actualPostId || !actualClaimantId || !actualProof) {
       return res.status(400).json({
         success: false,
         error: 'Missing mandatory fields: postId, claimantId, and proofDescription are required.'
+      });
+    }
+
+    const post = await db.getFoundPostById(actualPostId);
+    if (!post) {
+      return res.status(404).json({ success: false, error: 'Found item post not found.' });
+    }
+    if (post.finder_id === actualClaimantId) {
+      return res.status(400).json({ success: false, error: 'You cannot submit an ownership claim on an item you posted.' });
+    }
+    if (['Reunited', 'Archived', 'Disputed'].includes(post.status)) {
+      return res.status(409).json({
+        success: false,
+        error: `This item is currently "${post.status}" and is no longer accepting new claims.`
+      });
+    }
+
+    const existingClaims = await db.getClaims({ postId: actualPostId, claimantId: actualClaimantId });
+    const hasActiveClaim = (existingClaims || []).some(
+      (c) => c.status === 'UnderReview' || c.status === 'Approved'
+    );
+    if (hasActiveClaim) {
+      return res.status(409).json({
+        success: false,
+        error: 'Duplicate claim blocked: You already have an active claim for this item.'
       });
     }
 
@@ -1169,7 +1203,6 @@ app.post('/api/claims', requireAuth, actionRouteLimiter, async (req, res) => {
 
     // Transactional Event Email: Notify Finder of New Ownership Claim (SYS-SEEN-0002)
     try {
-      const post = await db.getFoundPostById(actualPostId);
       if (post && post.finder && post.finder.email) {
         sendNotificationEmail({
           to: post.finder.email,
@@ -1206,6 +1239,27 @@ app.put('/api/claims/:id/status', requireAuth, async (req, res) => {
     const { status, rejectionReason } = req.body;
     if (!status || !['Approved', 'Rejected', 'Canceled'].includes(status)) {
       return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Canceled) is required.' });
+    }
+
+    const existingClaim = await db.getClaimById(req.params.id);
+    if (!existingClaim) {
+      return res.status(404).json({ success: false, error: 'Claim record not found.' });
+    }
+
+    const isFinder = existingClaim.post?.finder_id === req.user.id;
+    const isClaimant = existingClaim.claimant_id === req.user.id;
+    const isAdmin = req.user.role === 'admin';
+
+    if (status === 'Canceled') {
+      if (!isAdmin && !isClaimant && !isFinder) {
+        return res.status(403).json({ success: false, error: 'Forbidden: You are not authorized to cancel this claim.' });
+      }
+    } else if (!isAdmin && !isFinder) {
+      return res.status(403).json({ success: false, error: 'Forbidden: Only the item finder or an admin can review this claim.' });
+    }
+
+    if (existingClaim.post?.status === 'Reunited') {
+      return res.status(409).json({ success: false, error: 'Cannot modify a claim after the item handover has been finalized.' });
     }
 
     const updated = await db.updateClaimStatus(req.params.id, status, rejectionReason);
@@ -1334,7 +1388,8 @@ app.post('/api/transactions/confirm', requireAuth, async (req, res) => {
     const { postId, post_id, claimId, claim_id, userId, user_id, campusLocation } = req.body;
     const actualPostId = postId || post_id;
     const actualClaimId = claimId || claim_id;
-    const actualUserId = userId || user_id || req.user?.id;
+    const requestedUserId = userId || user_id;
+    const actualUserId = req.user.role === 'admin' && requestedUserId ? requestedUserId : req.user.id;
 
     if (!actualPostId || !actualClaimId || !actualUserId) {
       return res.status(400).json({
@@ -1404,7 +1459,8 @@ app.post('/api/transactions/confirm', requireAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('Error confirming turnover:', err.message);
-    res.status(500).json({ success: false, error: err.message || 'Failed to confirm turnover.' });
+    const statusCode = err.message?.startsWith('Unauthorized') ? 403 : err.message?.includes('not found') ? 404 : 500;
+    res.status(statusCode).json({ success: false, error: err.message || 'Failed to confirm turnover.' });
   }
 });
 
@@ -1762,6 +1818,7 @@ async function runEndOfMonthMissingItemsBlast() {
         .join('\n\n');
 
       const bodyText = `Monthly Campus Lost & Found Digest (${monthKey})\n\nThe following ${activeMissing.length} missing item(s) are still unrecovered on PUP Biñan Campus. If you have seen or found any of these belongings, please post a Found Item listing on SEENta:\n\n${itemLines}`;
+      const customInnerHtml = buildMonthlyDigestInnerHtml({ monthKey, activeMissing });
 
       for (const recipient of campusRecipients) {
         try {
@@ -1771,6 +1828,7 @@ async function runEndOfMonthMissingItemsBlast() {
             subject: `[SEENta] End-of-Month Missing Items Digest (${monthKey}) — ${activeMissing.length} Unrecovered Item(s)`,
             heading: `End-of-Month Missing Items Notice (${monthKey})`,
             bodyText,
+            customInnerHtml,
             actionText: 'View Missing Items on SEENta',
             actionUrl: buildFrontendActionUrl('/inventory')
           });
@@ -1856,6 +1914,26 @@ app.get('/api/admin/monthly-logs', requireAdmin, async (req, res) => {
     console.error('Error fetching monthly blast logs:', err.message);
     res.status(500).json({ success: false, error: 'Failed to retrieve automated monthly blast logs.' });
   }
+});
+
+// Return clean JSON 404 for unknown /api/* routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
+});
+
+// Global Express error handler (malformed JSON, payload too large, unhandled exceptions)
+app.use((err, req, res, _next) => {
+  if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    return res.status(400).json({ success: false, error: 'Invalid JSON request payload.' });
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, error: 'Uploaded payload exceeds the 15 MB limit.' });
+  }
+  console.error('[Unhandled Server Error]', err?.message || err);
+  res.status(err?.status || 500).json({
+    success: false,
+    error: err?.message || 'An unexpected server error occurred.'
+  });
 });
 
 // -------------------------------------------------------------

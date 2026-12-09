@@ -1,1 +1,202 @@
-[]
+[
+  {
+    "id": "found_demo_01",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Casio FX-991ES Plus Scientific Calculator",
+    "category": "Electronics",
+    "description": "Silver and black scientific calculator left under the third-row desk after Math class. Has a small blue sticker on the back cover.",
+    "color": "Silver / Black",
+    "size": "Standard",
+    "location_found": "Main Building - Room 204",
+    "date_found": "2026-12-07",
+    "time_found": "14:30:00",
+    "condition": "Good",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-07T12:19:36.956Z",
+    "updated_at": "2026-12-07T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_01",
+        "post_id": "found_demo_01",
+        "photo_url": "/demo-items/calculator.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-07T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_02",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Aquaflask 22oz Matte Black Tumbler",
+    "category": "Personal Items",
+    "description": "Matte black insulated tumbler with minor scratches near the base and a black rubber boot.",
+    "color": "Black",
+    "size": "22 oz",
+    "location_found": "PUP Biñan Covered Court",
+    "date_found": "2026-12-06",
+    "time_found": "16:15:00",
+    "condition": "Good",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-06T12:19:36.956Z",
+    "updated_at": "2026-12-06T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_02",
+        "post_id": "found_demo_02",
+        "photo_url": "/demo-items/tumbler.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-06T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_03",
+    "finder_id": "usr_1791464276992",
+    "item_name": "PUP Student ID & Red Campus Lanyard",
+    "category": "IDs & Cards",
+    "description": "Student ID inside a clear acrylic holder attached to a maroon PUP lanyard, found beside the CITE printer counter.",
+    "color": "Maroon",
+    "size": "Standard ID",
+    "location_found": "CITE Building - 1st Floor",
+    "date_found": "2026-12-05",
+    "time_found": "11:05:00",
+    "condition": "New",
+    "status": "ClaimUnderReview",
+    "created_at": "2026-12-05T12:19:36.956Z",
+    "updated_at": "2026-12-08T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_03",
+        "post_id": "found_demo_03",
+        "photo_url": "/demo-items/id_lanyard.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-05T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_04",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Lenovo 65W USB-C Laptop Charger",
+    "category": "Electronics",
+    "description": "Black Lenovo USB-C power adapter with velcro cable tie left plugged into the wall outlet.",
+    "color": "Black",
+    "size": "Medium",
+    "location_found": "CITE Computer Laboratory 2",
+    "date_found": "2026-12-02",
+    "time_found": "17:40:00",
+    "condition": "Good",
+    "status": "Reunited",
+    "created_at": "2026-12-02T12:19:36.956Z",
+    "updated_at": "2026-12-04T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_04",
+        "post_id": "found_demo_04",
+        "photo_url": "/demo-items/charger.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-02T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_05",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Black Rectangular Eyeglasses with Gray Hard Case",
+    "category": "Personal Items",
+    "description": "Matte black rectangular prescription eyeglasses found inside a dark gray woven hard case on the quiet study table.",
+    "color": "Black / Gray",
+    "size": "Standard",
+    "location_found": "PUP Biñan Library - Reading Area",
+    "date_found": "2026-12-08",
+    "time_found": "13:20:00",
+    "condition": "Good",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-08T12:19:36.956Z",
+    "updated_at": "2026-12-08T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_05",
+        "post_id": "found_demo_05",
+        "photo_url": "/demo-items/eyeglasses.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-08T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_06",
+    "finder_id": "usr_1791464276992",
+    "item_name": "White Wireless Earbuds Charging Case",
+    "category": "Electronics",
+    "description": "Compact glossy white wireless earbuds charging case left on the armrest of a lecture chair.",
+    "color": "White",
+    "size": "Pocket",
+    "location_found": "Main Building - Room 302",
+    "date_found": "2026-12-08",
+    "time_found": "15:45:00",
+    "condition": "Good",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-08T12:19:36.956Z",
+    "updated_at": "2026-12-08T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_06",
+        "post_id": "found_demo_06",
+        "photo_url": "/demo-items/earbuds.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-08T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_07",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Silver 64GB USB Flash Drive with Blue Keyloop",
+    "category": "Electronics",
+    "description": "Brushed silver metal USB flash drive attached to a small blue woven keyloop, left plugged into PC-14.",
+    "color": "Silver / Blue",
+    "size": "Small",
+    "location_found": "CITE Computer Laboratory 1",
+    "date_found": "2026-12-07",
+    "time_found": "10:50:00",
+    "condition": "New",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-07T12:19:36.956Z",
+    "updated_at": "2026-12-07T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_07",
+        "post_id": "found_demo_07",
+        "photo_url": "/demo-items/flashdrive.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-07T12:19:36.956Z"
+      }
+    ]
+  },
+  {
+    "id": "found_demo_08",
+    "finder_id": "usr_1791464276992",
+    "item_name": "Navy 10000mAh Slim Powerbank with USB Cable",
+    "category": "Electronics",
+    "description": "Dark navy slim portable powerbank with a short coiled black braided USB charging cable left on the concrete bench.",
+    "color": "Navy Blue",
+    "size": "Medium",
+    "location_found": "PUP Biñan Quadrangle Bench",
+    "date_found": "2026-12-06",
+    "time_found": "17:05:00",
+    "condition": "Good",
+    "status": "AvailableForClaim",
+    "created_at": "2026-12-06T12:19:36.956Z",
+    "updated_at": "2026-12-06T12:19:36.956Z",
+    "photos": [
+      {
+        "id": "photo_demo_08",
+        "post_id": "found_demo_08",
+        "photo_url": "/demo-items/powerbank.jpg",
+        "is_primary": true,
+        "created_at": "2026-12-06T12:19:36.956Z"
+      }
+    ]
+  }
+]

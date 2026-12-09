@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "msg_demo_01",
+    "claim_id": "claim_demo_02",
+    "sender_id": "usr_1791464276992",
+    "message_text": "Hi! I left the charger safely with me and can hand it over at the Main Building Guard Post around 1:30 PM.",
+    "is_read": true,
+    "created_at": "2026-12-03T12:19:36.956Z"
+  },
+  {
+    "id": "msg_demo_02",
+    "claim_id": "claim_demo_02",
+    "sender_id": "usr_1791464276992",
+    "message_text": "Thank you so much! See you at 1:30 PM by the Main Building Guard Post.",
+    "is_read": true,
+    "created_at": "2026-12-03T12:19:36.956Z"
+  }
+]

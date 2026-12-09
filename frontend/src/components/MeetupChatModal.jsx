@@ -58,7 +58,8 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
   }, [claim, isAlreadyCompleted]);
 
   const [isTurnoverCompleted, setIsTurnoverCompleted] = useState(isFinished);
-  const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const prevMessageCountRef = useRef(0);
 
   // Synchronize completed state whenever claim or isAlreadyCompleted changes
   useEffect(() => {
@@ -137,9 +138,29 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
     }
   }, [isOpen, claim?.id, checkTurnoverStatus, isFinished]);
 
+  // Lock background page scroll while modal is open on mobile
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  // Scroll only the inner message container (never the outer page/footer)
+  useEffect(() => {
+    if (!isOpen) {
+      prevMessageCountRef.current = 0;
+      return;
+    }
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    if (messages.length !== prevMessageCountRef.current) {
+      container.scrollTop = container.scrollHeight;
+      prevMessageCountRef.current = messages.length;
+    }
+  }, [isOpen, messages.length]);
 
   if (!isOpen || !claim) return null;
 
@@ -202,25 +223,25 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-black/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5">
       <div
-        className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-4 flex flex-col h-[600px] max-h-[90vh]"
+        className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col h-[88dvh] max-h-[88dvh] sm:h-[600px] sm:max-h-[90vh]"
         role="dialog"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-theme/10 text-theme flex items-center justify-center font-bold text-sm">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-theme/10 text-theme flex items-center justify-center font-bold text-sm shrink-0">
               💬
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Meetup with {otherPartyName}</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                <span className="truncate">Meetup with {otherPartyName}</span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
                   Approved
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Item: <strong>{claim?.post?.item_name || 'Found Item'}</strong>
               </p>
             </div>
@@ -228,7 +249,7 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 flex items-center justify-center transition cursor-pointer"
+            className="w-8 h-8 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -274,7 +295,10 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
         </div>
 
         {/* Message Log */}
-        <div className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-3 bg-slate-50/50 dark:bg-slate-950/30">
+        <div
+          ref={messagesContainerRef}
+          className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden overscroll-contain space-y-3 bg-slate-50/50 dark:bg-slate-950/30"
+        >
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs p-6 space-y-2">
               <MapPin className="w-8 h-8 opacity-40 text-theme" />
@@ -306,11 +330,10 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
               );
             })
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Turnover Confirmation Banner */}
-        <div className={`p-3 border-t flex items-center justify-between shrink-0 transition-colors ${
+        <div className={`p-3 border-t flex flex-wrap items-center justify-between gap-2 shrink-0 transition-colors ${
           isTurnoverCompleted
             ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/40'
             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'

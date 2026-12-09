@@ -176,21 +176,21 @@ export default function Navbar({ activeTab, setActiveTab }) {
     <>
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors duration-200">
         {/* Main Header Bar */}
-        <div className="w-full flex items-center justify-between gap-4 h-18 px-4 sm:px-6 lg:px-8">
+        <div className="w-full flex items-center justify-between gap-2 sm:gap-4 h-16 sm:h-18 px-3 sm:px-6 lg:px-8">
           {/* Left Section: SEENta Brand + Nav Links */}
-          <div className="flex items-center gap-4 xl:gap-6 min-w-0">
+          <div className="flex items-center gap-3 xl:gap-6 min-w-0 flex-1 xl:flex-initial">
             {/* SEENta Brand */}
             <div
               onClick={handleHomeClick}
-              className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group shrink-0"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer select-none group min-w-0"
             >
               <img
                 src={pupLogoImg}
                 alt="PUP Logo"
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
               />
-              <div className="flex flex-col">
-                <SeentaLogo size="md" showSubtitle={true} />
+              <div className="flex flex-col min-w-0 overflow-hidden">
+                <SeentaLogo size="md" showSubtitle={true} subtitleClassName="truncate" />
               </div>
             </div>
 

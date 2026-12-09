@@ -1,1 +1,76 @@
-[]
+[
+  {
+    "id": "mblast_test_1796818925257",
+    "monthKey": "2026-12-test",
+    "executedAt": "2026-12-09T12:22:05.258Z",
+    "triggerType": "Manual Test Trigger (QA Verification)",
+    "status": "Completed",
+    "missingItemsCount": 5,
+    "missingItemsSummary": [
+      {
+        "id": "lost_demo_04",
+        "item_name": "Black Rectangular Eyeglasses",
+        "category": "Personal Items",
+        "last_known_location": "PUP Biñan Library - Reading Area",
+        "date_lost": "2026-12-08"
+      },
+      {
+        "id": "lost_demo_05",
+        "item_name": "White Wireless Earbuds Case",
+        "category": "Electronics",
+        "last_known_location": "Main Building - Room 302",
+        "date_lost": "2026-12-08"
+      },
+      {
+        "id": "lost_demo_01",
+        "item_name": "Casio FX-991ES Plus Calculator",
+        "category": "Electronics",
+        "last_known_location": "Main Building - Room 204",
+        "date_lost": "2026-12-07"
+      },
+      {
+        "id": "lost_demo_06",
+        "item_name": "Silver 64GB USB Flash Drive",
+        "category": "Electronics",
+        "last_known_location": "CITE Computer Laboratory 1",
+        "date_lost": "2026-12-07"
+      },
+      {
+        "id": "lost_demo_02",
+        "item_name": "Black Automatic Folding Umbrella",
+        "category": "Personal Items",
+        "last_known_location": "PUP Biñan Canteen Area",
+        "date_lost": "2026-12-04"
+      }
+    ],
+    "recipientsTotal": 3,
+    "emailsDispatched": 3,
+    "emailsFailed": 0,
+    "mailerMode": "gas_https"
+  },
+  {
+    "id": "blast_demo_2026_11",
+    "month_key": "2026-11",
+    "executed_at": "2026-11-30T15:00:00.000Z",
+    "trigger_type": "Automated End-of-Month Scheduler",
+    "status": "Completed",
+    "missing_items_count": 2,
+    "missing_items_summary": [
+      {
+        "item_name": "Casio FX-991ES Plus Calculator",
+        "category": "Electronics",
+        "last_known_location": "Main Building - Room 204"
+      },
+      {
+        "item_name": "Black Automatic Folding Umbrella",
+        "category": "Personal Items",
+        "last_known_location": "PUP Biñan Canteen Area"
+      }
+    ],
+    "recipients_total": 3,
+    "emails_dispatched": 3,
+    "emails_failed": 0,
+    "mailer_mode": "GAS_MAILER",
+    "created_at": "2026-11-30T15:00:00.000Z"
+  }
+]

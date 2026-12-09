@@ -28,23 +28,34 @@ export default function AccessibilityModal({ isOpen, onClose, anchorRef }) {
     if (!isOpen) return;
 
     const updatePosition = () => {
+      // On mobile viewports (< 640px), always center horizontally to prevent left/right clipping
+      if (window.innerWidth < 640) {
+        setCoords({ isMobile: true, top: 72 });
+        return;
+      }
+
       if (anchorRef?.current) {
         const rect = anchorRef.current.getBoundingClientRect();
-        const cardWidth = Math.min(340, window.innerWidth - 24);
-        const maxAllowedRight = Math.max(12, window.innerWidth - cardWidth - 12);
-        const naturalRight = window.innerWidth - rect.right;
-        const clampedRight = Math.max(12, Math.min(naturalRight, maxAllowedRight));
+        if (rect.width > 0 && rect.height > 0) {
+          const cardWidth = Math.min(340, window.innerWidth - 24);
+          const maxAllowedRight = Math.max(12, window.innerWidth - cardWidth - 12);
+          const naturalRight = window.innerWidth - rect.right;
+          const clampedRight = Math.max(12, Math.min(naturalRight, maxAllowedRight));
 
-        setCoords({
-          top: Math.round(rect.bottom + 8),
-          right: Math.round(clampedRight)
-        });
-      } else {
-        setCoords({
-          top: 68,
-          right: 16
-        });
+          setCoords({
+            isMobile: false,
+            top: Math.round(rect.bottom + 8),
+            right: Math.round(clampedRight)
+          });
+          return;
+        }
       }
+
+      setCoords({
+        isMobile: false,
+        top: 68,
+        right: 16
+      });
     };
 
     updatePosition();
@@ -86,19 +97,29 @@ export default function AccessibilityModal({ isOpen, onClose, anchorRef }) {
         aria-modal="true"
         aria-labelledby="a11y-popover-title"
         style={
-          coords
+          coords?.isMobile
             ? {
                 top: `${coords.top}px`,
-                right: `${coords.right}px`,
-                maxHeight: 'calc(100vh - 84px)'
+                left: '12px',
+                right: '12px',
+                marginLeft: 'auto',
+                marginRight: 'auto',
+                maxWidth: '380px',
+                maxHeight: 'calc(100dvh - 88px)'
               }
-            : {
-                top: '68px',
-                right: '16px',
-                maxHeight: 'calc(100vh - 84px)'
-              }
+            : coords
+              ? {
+                  top: `${coords.top}px`,
+                  right: `${coords.right}px`,
+                  maxHeight: 'calc(100vh - 84px)'
+                }
+              : {
+                  top: '68px',
+                  right: '16px',
+                  maxHeight: 'calc(100vh - 84px)'
+                }
         }
-        className="fixed z-50 w-[calc(100vw-24px)] sm:w-[340px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-2xl shadow-slate-900/15 dark:shadow-black/70 overflow-hidden animate-popoverEnter flex flex-col transition-colors duration-200"
+        className="fixed z-50 sm:w-[340px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-2xl shadow-slate-900/15 dark:shadow-black/70 overflow-y-auto animate-popoverEnter flex flex-col transition-colors duration-200"
       >
         {/* Minimal Header */}
         <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">

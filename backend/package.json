@@ -9,7 +9,9 @@
     "start:staging": "node start-staging.mjs",
     "build": "echo 'Backend build ready'",
     "dev": "node --watch index.js",
-    "dev:staging": "node --watch start-staging.mjs"
+    "dev:staging": "node --watch start-staging.mjs",
+    "seed:demo": "node seed-demo.mjs",
+    "seed:staging": "node seed-demo.mjs --staging"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

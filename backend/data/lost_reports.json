@@ -1,1 +1,86 @@
-[]
+[
+  {
+    "id": "lost_demo_01",
+    "user_id": "usr_1791464276992",
+    "item_name": "Casio FX-991ES Plus Calculator",
+    "category": "Electronics",
+    "description": "Left my scientific calculator in Room 204 after afternoon lecture; has initials A.A. faintly written inside the slide cover.",
+    "color": "Silver / Black",
+    "size": "Standard",
+    "last_known_location": "Main Building - Room 204",
+    "date_lost": "2026-12-07",
+    "photo_url": "/demo-items/calculator.jpg",
+    "status": "Active",
+    "created_at": "2026-12-07T12:19:36.956Z"
+  },
+  {
+    "id": "lost_demo_02",
+    "user_id": "usr_1791464276992",
+    "item_name": "Black Automatic Folding Umbrella",
+    "category": "Personal Items",
+    "description": "Plain black 8-rib folding umbrella with a wrist strap, misplaced near the campus canteen entrance.",
+    "color": "Black",
+    "size": "Compact",
+    "last_known_location": "PUP Biñan Canteen Area",
+    "date_lost": "2026-12-04",
+    "photo_url": "/demo-items/umbrella.jpg",
+    "status": "Active",
+    "created_at": "2026-12-04T12:19:36.956Z"
+  },
+  {
+    "id": "lost_demo_03",
+    "user_id": "usr_1791464276992",
+    "item_name": "Lenovo 65W USB-C Charger",
+    "category": "Electronics",
+    "description": "Forgot my laptop charger in Computer Lab 2 after defense practice.",
+    "color": "Black",
+    "size": "Medium",
+    "last_known_location": "CITE Computer Laboratory 2",
+    "date_lost": "2026-12-02",
+    "photo_url": "/demo-items/charger.jpg",
+    "status": "Resolved",
+    "created_at": "2026-12-02T12:19:36.956Z"
+  },
+  {
+    "id": "lost_demo_04",
+    "user_id": "usr_1791464276992",
+    "item_name": "Black Rectangular Eyeglasses",
+    "category": "Personal Items",
+    "description": "Misplaced my black rectangular eyeglasses in a dark gray fabric case after reviewing in the library.",
+    "color": "Black / Gray",
+    "size": "Standard",
+    "last_known_location": "PUP Biñan Library - Reading Area",
+    "date_lost": "2026-12-08",
+    "photo_url": "/demo-items/eyeglasses.jpg",
+    "status": "Active",
+    "created_at": "2026-12-08T12:19:36.956Z"
+  },
+  {
+    "id": "lost_demo_05",
+    "user_id": "usr_1791464276992",
+    "item_name": "White Wireless Earbuds Case",
+    "category": "Electronics",
+    "description": "Dropped or left my white wireless earbuds charging case in Room 302 during afternoon class.",
+    "color": "White",
+    "size": "Pocket",
+    "last_known_location": "Main Building - Room 302",
+    "date_lost": "2026-12-08",
+    "photo_url": "/demo-items/earbuds.jpg",
+    "status": "Active",
+    "created_at": "2026-12-08T12:19:36.956Z"
+  },
+  {
+    "id": "lost_demo_06",
+    "user_id": "usr_1791464276992",
+    "item_name": "Silver 64GB USB Flash Drive",
+    "category": "Electronics",
+    "description": "Contains our thesis presentation backup; has a small blue woven keyloop attached.",
+    "color": "Silver / Blue",
+    "size": "Small",
+    "last_known_location": "CITE Computer Laboratory 1",
+    "date_lost": "2026-12-07",
+    "photo_url": "/demo-items/flashdrive.jpg",
+    "status": "Active",
+    "created_at": "2026-12-07T12:19:36.956Z"
+  }
+]

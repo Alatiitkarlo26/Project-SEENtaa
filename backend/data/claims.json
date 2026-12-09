@@ -1,1 +1,28 @@
-[]
+[
+  {
+    "id": "claim_demo_01",
+    "post_id": "found_demo_03",
+    "claimant_id": "usr_1791464276992",
+    "proof_description": "Has a small PUP CITE sticker on the back of the acrylic case and a silver keyring clasp.",
+    "serial_number": "2024-00102-BN-0",
+    "status": "UnderReview",
+    "rejection_reason": null,
+    "honesty_statement_agreed": true,
+    "reviewed_at": null,
+    "created_at": "2026-12-08T12:19:36.956Z",
+    "attachments": []
+  },
+  {
+    "id": "claim_demo_02",
+    "post_id": "found_demo_04",
+    "claimant_id": "usr_1791464276992",
+    "proof_description": "Has a green electrical tape tag wrapped 3 cm below the USB-C connector and velcro strap.",
+    "serial_number": "ADLX65YLC3A",
+    "status": "Approved",
+    "rejection_reason": null,
+    "honesty_statement_agreed": true,
+    "reviewed_at": "2026-12-03T12:19:36.956Z",
+    "created_at": "2026-12-03T12:19:36.956Z",
+    "attachments": []
+  }
+]

@@ -27,7 +27,7 @@ export default function SeentaLogo({
   const selectedSize = sizeMap[size] || sizeMap.md;
 
   return (
-    <div className={`inline-flex flex-col select-none ${className}`}>
+    <div className={`inline-flex flex-col min-w-0 select-none ${className}`}>
       <div className="inline-flex items-baseline leading-none">
         {/* SEEN - Albert Sans font, block uppercase text */}
         <span
@@ -47,7 +47,7 @@ export default function SeentaLogo({
 
       {showSubtitle && (
         <span
-          className={`text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-tight -mt-0.5 sm:-mt-1 ${subtitleClassName}`}
+          className={`text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-tight -mt-0.5 sm:-mt-1 truncate ${subtitleClassName}`}
         >
           {subtitle}
         </span>
