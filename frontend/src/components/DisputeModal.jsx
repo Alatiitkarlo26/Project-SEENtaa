@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { itemService } from '../services/itemService';
 import { X, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
@@ -10,6 +11,15 @@ export default function DisputeModal({ isOpen, onClose, post, onDisputeFiled }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
 
   if (!isOpen || !post) return null;
 
@@ -45,10 +55,10 @@ export default function DisputeModal({ isOpen, onClose, post, onDisputeFiled }) 
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-5">
       <div
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-6 transition-all"
+        className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-y-auto overscroll-contain touch-pan-y max-h-[92dvh] my-auto transition-all"
         role="dialog"
       >
         <div className="px-6 py-4 bg-red-50 dark:bg-red-950/40 border-b border-red-200 dark:border-red-900/40 flex items-center justify-between">
@@ -135,6 +145,7 @@ export default function DisputeModal({ isOpen, onClose, post, onDisputeFiled }) 
           </form>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

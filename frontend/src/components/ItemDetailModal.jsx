@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { getUserRoleTag } from '../utils/userUtils';
 import {
@@ -31,15 +32,24 @@ export default function ItemDetailModal({ isOpen, onClose, item, onInitiateClaim
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
   if (!isOpen || !item) return null;
 
   const photos = item.photos || [];
   const isFinder = user?.id === item.finder_id;
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-5">
       <div
-        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-6 transition-all"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-y-auto overscroll-contain touch-pan-y max-h-[92dvh] my-auto transition-all"
         role="dialog"
         aria-modal="true"
         aria-labelledby="item-modal-title"
@@ -259,6 +269,7 @@ export default function ItemDetailModal({ isOpen, onClose, item, onInitiateClaim
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

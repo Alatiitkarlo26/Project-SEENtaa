@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSystemDialog } from '../context/SystemDialogContext';
 import { itemService } from '../services/itemService';
@@ -222,7 +223,7 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
     });
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5">
       <div
         className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-[24px] sm:rounded-[36px] shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col h-[88dvh] max-h-[88dvh] sm:h-[600px] sm:max-h-[90vh]"
@@ -297,7 +298,7 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
         {/* Message Log */}
         <div
           ref={messagesContainerRef}
-          className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden overscroll-contain space-y-3 bg-slate-50/50 dark:bg-slate-950/30"
+          className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y space-y-3 bg-slate-50/50 dark:bg-slate-950/30"
         >
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs p-6 space-y-2">
@@ -390,6 +391,7 @@ export default function MeetupChatModal({ isOpen, onClose, claim, isAlreadyCompl
           </button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
