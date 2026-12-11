@@ -22,12 +22,6 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const isDryRun = process.argv.includes('--dry-run');
 
-const TEST_RECIPIENT_EMAILS = new Set([
-  'jiankarlohalatiit@iskolarngbayan.pup.edu.ph',
-  'armijhonaaviles@iskolarngbayan.pup.edu.ph',
-  'neilvenryancubaldo@iskolarngbayan.pup.edu.ph'
-]);
-
 function getManilaMonthKey() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila',
@@ -127,7 +121,10 @@ async function main() {
   );
 
   const recipients = (users || []).filter(
-    (u) => u.email && TEST_RECIPIENT_EMAILS.has(u.email.toLowerCase())
+    (u) =>
+      u.email &&
+      (u.email.toLowerCase().endsWith('@iskolarngbayan.pup.edu.ph') ||
+        u.email.toLowerCase().endsWith('@pup.edu.ph'))
   );
 
   const itemLines = activeMissing
