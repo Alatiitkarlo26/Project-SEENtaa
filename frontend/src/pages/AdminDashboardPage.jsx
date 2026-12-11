@@ -407,8 +407,6 @@ export default function AdminDashboardPage({
     showToast('Cryptographic ledger CSV exported.', 'success', 'Export Complete');
   };
 
-  const adminDisplayName = user?.role === 'admin' ? 'Campus Administrator' : (user?.fullName || 'Campus Administrator');
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fadeIn">
       {/* Admin Header Banner */}
@@ -419,7 +417,7 @@ export default function AdminDashboardPage({
               Security Inventory, Disputes &amp; Oversight
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
-              Logged in as <strong className="text-white">{adminDisplayName}</strong> ({user.studentId || 'Officer ID'}) • Read-only student post oversight, active dispute arbitration, and official summons dispatch.
+              Read-only student post oversight, active dispute arbitration, and official summons dispatch.
             </p>
           </div>
 
@@ -468,14 +466,6 @@ export default function AdminDashboardPage({
           })}
         </div>
       </ScrollReveal>
-
-      {/* Notice Banner: Admin Read-Only Philosophy */}
-      <div className="mb-6 p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
-        <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-        <div>
-          <span className="font-bold">Administrative Safeguard Notice:</span> All item posts and lost reports are strictly student-owned and peer-to-peer managed. Campus Security has complete transparency to oversee all campus records and arbitrate disputed claims, but cannot alter or delete student listings. Use the official <strong>&quot;Contact User&quot;</strong> feature to formally summon students or verify physical custody.
-        </div>
-      </div>
 
       {/* Tab Navigation */}
       <div className="flex items-center border-b border-slate-200 dark:border-slate-800 mb-6 overflow-x-auto no-scrollbar">
