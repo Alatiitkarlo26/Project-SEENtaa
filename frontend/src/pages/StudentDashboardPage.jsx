@@ -588,7 +588,7 @@ export default function StudentDashboardPage({ onNavigateToTab }) {
                     ]
                       .filter(Boolean)
                       .join(' · ')}"`
-                  : '3 to 6 of the most recent postings on campus'}
+                  : 'Most recent postings on campus'}
               </p>
             </div>
             <button

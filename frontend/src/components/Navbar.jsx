@@ -190,7 +190,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
               />
               <div className="flex flex-col min-w-0 overflow-hidden">
-                <SeentaLogo size="md" showSubtitle={true} subtitleClassName="truncate" />
+                <SeentaLogo size="md" showSubtitle={true} />
               </div>
             </div>
 

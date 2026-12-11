@@ -10,17 +10,18 @@ export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack 
 
   // Smooth scroll to target section if hash or initialTab is specified
   useEffect(() => {
-    if (initialTab === 'privacy') {
-      setTimeout(() => {
+    const timer = setTimeout(() => {
+      if (initialTab === 'privacy') {
         document.getElementById('privacy-policy')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } else if (initialTab === 'terms') {
-      setTimeout(() => {
+      } else if (initialTab === 'handover') {
+        document.getElementById('sec-5')?.scrollIntoView({ behavior: 'smooth' });
+      } else if (initialTab === 'terms') {
         document.getElementById('terms-of-service')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 250);
+    return () => clearTimeout(timer);
   }, [initialTab]);
 
   // Smoothly hide sub-navbar on scroll down, reappear on scroll up or top
@@ -104,7 +105,7 @@ export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack 
 
       {/* Main Single Document Canvas (Mobbin-style typography and simplified descriptions) */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
-        <main className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-10 lg:p-12 border border-slate-200/80 dark:border-slate-800 shadow-2xs divide-y divide-slate-200/80 dark:divide-slate-800">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-10 lg:p-12 border border-slate-200/80 dark:border-slate-800 shadow-2xs divide-y divide-slate-200/80 dark:divide-slate-800">
           
           {/* ============================================================== */}
           {/* PART 1: TERMS AND CONDITIONS OF SERVICE                       */}
@@ -398,7 +399,7 @@ export default function PrivacyTermsPage({ initialTab = 'terms', onNavigateBack 
             </div>
           </section>
 
-        </main>
+        </div>
       </div>
     </div>
   );

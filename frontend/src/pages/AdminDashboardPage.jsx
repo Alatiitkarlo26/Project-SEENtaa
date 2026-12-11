@@ -160,7 +160,7 @@ export default function AdminDashboardPage({
     { label: 'Campus Found Items', count: summary.totalFound ?? foundPosts.length, color: 'text-amber-600', icon: Package },
     { label: 'Student Lost Reports', count: summary.totalLost ?? lostReports.length, color: 'text-rose-600', icon: FileText },
     { label: 'Disputes & Arbitrations', count: summary.totalDisputes ?? disputes.length, color: 'text-blue-600', icon: AlertTriangle },
-    { label: 'Reunited at Safe Zones', count: summary.reunitedCount ?? transactions.filter(t => t.completed_at || t.ledger_hash).length, color: 'text-emerald-600', icon: CheckCircle }
+    { label: 'Reunited Items', count: foundPosts.filter(p => p.status === 'Reunited').length, color: 'text-emerald-600', icon: CheckCircle }
   ];
 
   const openResolveModal = (dispute) => {

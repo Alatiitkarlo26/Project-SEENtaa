@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import TermsPrivacyModal from './TermsPrivacyModal';
 import ScrollReveal from './ScrollReveal';
-import { MapPin, Clock, Mail } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
 export default function Footer({ onNavigateToTab }) {
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
@@ -137,7 +137,7 @@ export default function Footer({ onNavigateToTab }) {
               <span>&bull;</span>
               <button
                 type="button"
-                onClick={() => handleLegalClick('terms', 'sec-5')}
+                onClick={() => handleLegalClick('handover')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 Official Handover Protocol

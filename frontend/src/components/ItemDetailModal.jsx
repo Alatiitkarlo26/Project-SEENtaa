@@ -232,16 +232,18 @@ export default function ItemDetailModal({ isOpen, onClose, item, onInitiateClaim
             </div>
           )}
 
-          {/* P2P Verification Guidance */}
-          <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
-              <p className="font-bold">Peer-to-Peer Ownership Verification Process</p>
-              <p className="leading-relaxed">
-                To claim this item, click &quot;Submit Ownership Claim&quot; below. You will be prompted to supply distinct identifying proofs (passcodes, scratches, receipts, or contents). Upon Finder approval, you will coordinate mutual handover at an authorized campus Safe-Exchange Zone (Main Lobby, Library, Guard Post, or Student Plaza).
-              </p>
+          {/* P2P Verification Guidance (only when item is available to claim) */}
+          {!isFinder && (!item.status || item.status === 'AvailableForClaim' || item.status === 'Available') && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                <p className="font-bold">Peer-to-Peer Ownership Verification Process</p>
+                <p className="leading-relaxed">
+                  To claim this item, click &quot;Submit Ownership Claim&quot; below. You will be prompted to supply distinct identifying proofs (passcodes, scratches, receipts, or contents). Upon Finder approval, you will coordinate mutual handover at an authorized campus Safe-Exchange Zone (Main Lobby, Library, Guard Post, or Student Plaza).
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Footer Actions */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
