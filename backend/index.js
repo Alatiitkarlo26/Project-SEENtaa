@@ -230,8 +230,8 @@ function createTransporter() {
 // Database & Authentication Endpoints
 // -------------------------------------------------------------
 
-// 1. Get all users (Safe view without passwords)
-app.get('/api/users', async (req, res) => {
+// 1. Get all users (Safe view without passwords - Auth required)
+app.get('/api/users', requireAuth, async (req, res) => {
   try {
     const users = await db.getUsers();
     const safeUsers = users.map((user) => {
@@ -437,7 +437,26 @@ app.put('/api/users/:id', requireAuth, async (req, res) => {
     return res.status(403).json({ error: 'Forbidden: You can only update your own profile.' });
   }
   try {
-    const updates = { ...req.body };
+    const allowedSelfFields = [
+      'fullName', 'full_name',
+      'firstName', 'first_name',
+      'lastName', 'last_name',
+      'studentId', 'student_id',
+      'contactNumber', 'contact_number',
+      'avatarUrl', 'avatar_url',
+      'password'
+    ];
+    const allowedAdminFields = [
+      ...allowedSelfFields,
+      'role', 'roleTitle', 'role_title', 'isVerified', 'is_verified'
+    ];
+    const allowed = req.user.role === 'admin' ? allowedAdminFields : allowedSelfFields;
+    const updates = {};
+    for (const key of allowed) {
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, key)) {
+        updates[key] = req.body[key];
+      }
+    }
     if (updates.password) {
       updates.password = hashPassword(updates.password);
     }
@@ -979,6 +998,34 @@ app.post('/api/items/found', requireAuth, async (req, res) => {
   }
 });
 
+// 4. Delete a found item post (Strictly post owner only; Admin cannot delete/alter student posts)
+app.delete('/api/items/found/:id', requireAuth, async (req, res) => {
+  try {
+    const post = await db.getFoundPostById(req.params.id);
+    if (!post) {
+      return res.status(404).json({ success: false, error: 'Found item post not found.' });
+    }
+    if (post.finder_id !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: Only the original poster can delete this found item listing.'
+      });
+    }
+    if (post.status === 'Reunited' || post.status === 'Disputed') {
+      return res.status(400).json({
+        success: false,
+        error: `Cannot delete an item with status "${post.status}". Completed and disputed records are immutable.`
+      });
+    }
+
+    await db.deleteFoundPost(req.params.id);
+    res.json({ success: true, message: 'Found item post deleted successfully.', id: req.params.id });
+  } catch (err) {
+    console.error('Error deleting found item post:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'Failed to delete found item post.' });
+  }
+});
+
 // =========================================================================
 // LOST ITEM REPORTS ENDPOINTS (FR-SEEN-0002, UC-002)
 // =========================================================================
@@ -1066,6 +1113,28 @@ app.post('/api/items/lost', requireAuth, async (req, res) => {
   }
 });
 
+// 4. Delete a lost item report (Strictly report owner only; Admin cannot delete/alter student reports)
+app.delete('/api/items/lost/:id', requireAuth, async (req, res) => {
+  try {
+    const report = await db.getLostReportById(req.params.id);
+    if (!report) {
+      return res.status(404).json({ success: false, error: 'Lost item report not found.' });
+    }
+    if (report.user_id !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: Only the original reporter can delete this lost item report.'
+      });
+    }
+
+    await db.deleteLostReport(req.params.id);
+    res.json({ success: true, message: 'Lost item report deleted successfully.', id: req.params.id });
+  } catch (err) {
+    console.error('Error deleting lost item report:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'Failed to delete lost item report.' });
+  }
+});
+
 // =========================================================================
 // NOTIFICATIONS ENDPOINTS (SYS-SEEN-0002, Dual-Sided In-App Alerts)
 // =========================================================================
@@ -1128,7 +1197,7 @@ app.delete('/api/notifications/:id', requireAuth, async (req, res) => {
 // =========================================================================
 
 // 1. Get claims (filter by postId, claimantId, finderId, status)
-app.get('/api/claims', async (req, res) => {
+app.get('/api/claims', requireAuth, async (req, res) => {
   try {
     const { postId, claimantId, finderId, status } = req.query;
     const claims = await db.getClaims({ postId, claimantId, finderId, status });
@@ -1140,7 +1209,7 @@ app.get('/api/claims', async (req, res) => {
 });
 
 // 2. Get claim by ID
-app.get('/api/claims/:id', async (req, res) => {
+app.get('/api/claims/:id', requireAuth, async (req, res) => {
   try {
     const claim = await db.getClaimById(req.params.id);
     if (!claim) {
@@ -1320,10 +1389,13 @@ app.put('/api/claims/:id/status', requireAuth, async (req, res) => {
 // 1. Get messages for a claim (participants or admin only)
 app.get('/api/messages/:claimId', requireAuth, async (req, res) => {
   try {
+    const claim = await db.getClaimById(req.params.claimId);
+    if (!claim) {
+      return res.status(404).json({ success: false, error: 'Claim not found.' });
+    }
     if (req.user.role !== 'admin') {
-      const claim = await db.getClaimById(req.params.claimId);
-      const post = claim ? await db.getFoundPostById(claim.post_id) : null;
-      if (claim && claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
+      const post = await db.getFoundPostById(claim.post_id);
+      if (claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
         return res.status(403).json({ success: false, error: 'Access denied: You are not a participant in this claim.' });
       }
     }
@@ -1340,19 +1412,29 @@ app.post('/api/messages', requireAuth, async (req, res) => {
   try {
     const { claimId, claim_id, senderId, sender_id, messageText, message_text } = req.body;
     const actualClaimId = claimId || claim_id;
-    const actualSenderId = senderId || sender_id || req.user?.id;
+    const requestedSenderId = senderId || sender_id;
     const text = messageText || message_text;
 
-    if (!actualClaimId || !actualSenderId || !text) {
-      return res.status(400).json({ success: false, error: 'claimId, senderId, and messageText are required.' });
+    if (!actualClaimId || !text) {
+      return res.status(400).json({ success: false, error: 'claimId and messageText are required.' });
     }
+
+    const claim = await db.getClaimById(actualClaimId);
+    if (!claim) {
+      return res.status(404).json({ success: false, error: 'Claim not found.' });
+    }
+
     if (req.user.role !== 'admin') {
-      const claim = await db.getClaimById(actualClaimId);
-      const post = claim ? await db.getFoundPostById(claim.post_id) : null;
-      if (claim && claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
+      const post = await db.getFoundPostById(claim.post_id);
+      if (claim.claimant_id !== req.user.id && post?.finder_id !== req.user.id) {
         return res.status(403).json({ success: false, error: 'Access denied: You are not a participant in this claim.' });
       }
+      if (requestedSenderId && requestedSenderId !== req.user.id) {
+        return res.status(403).json({ success: false, error: 'Forbidden: Cannot send messages on behalf of another user.' });
+      }
     }
+
+    const actualSenderId = req.user.role === 'admin' && requestedSenderId ? requestedSenderId : req.user.id;
 
     const msg = await db.createMessage({
       claimId: actualClaimId,
@@ -1371,7 +1453,7 @@ app.post('/api/messages', requireAuth, async (req, res) => {
 // =========================================================================
 
 // 1. Get user transactions
-app.get('/api/transactions', async (req, res) => {
+app.get('/api/transactions', requireAuth, async (req, res) => {
   try {
     const { userId } = req.query;
     const txs = await db.getTransactions(userId || req.user?.id);
@@ -1469,7 +1551,7 @@ app.post('/api/transactions/confirm', requireAuth, async (req, res) => {
 // =========================================================================
 
 // 1. Get all disputes
-app.get('/api/disputes', async (req, res) => {
+app.get('/api/disputes', requireAuth, async (req, res) => {
   try {
     const disputes = await db.getDisputes();
     res.json({ success: true, count: disputes.length, disputes });
@@ -1597,6 +1679,54 @@ app.delete('/api/disputes/:id/attachments/:attachmentId', requireAdmin, async (r
 // =========================================================================
 // ADMIN AUDIT & OVERSIGHT ENDPOINTS (FR-SEEN-0008)
 // =========================================================================
+
+// 0. Admin 1-Click Mark Found Item as Reunited (for items surrendered to Campus Security / OSA)
+app.post('/api/admin/items/found/:id/reunite', requireAdmin, async (req, res) => {
+  try {
+    const post = await db.getFoundPostById(req.params.id);
+    if (!post) {
+      return res.status(404).json({ success: false, error: 'Found item post not found.' });
+    }
+    if (post.status === 'Reunited') {
+      return res.json({ success: true, message: 'Item is already marked as Reunited.', item: post });
+    }
+
+    const updatedPost = await db.updateFoundPostStatus(post.id, 'Reunited');
+
+    // If there is an active/approved claim, notify the claimant as well
+    const postClaims = await db.getClaims({ postId: post.id });
+    const activeClaim = postClaims.find((c) => c.status === 'Approved') || postClaims.find((c) => c.status === 'UnderReview');
+
+    if (post.finder_id) {
+      await db.createNotification({
+        userId: post.finder_id,
+        title: `Item Reunited via Campus Security: ${post.item_name}`,
+        message: `Campus Security / OSA marked "${post.item_name}" as Reunited after in-office surrender & owner verification.`,
+        type: 'HANDOVER_CONFIRMED',
+        referenceId: post.id
+      });
+    }
+
+    if (activeClaim?.claimant_id && activeClaim.claimant_id !== post.finder_id) {
+      await db.createNotification({
+        userId: activeClaim.claimant_id,
+        title: `Item Reunited: ${post.item_name}`,
+        message: `Campus Security / OSA marked "${post.item_name}" as Reunited.`,
+        type: 'HANDOVER_CONFIRMED',
+        referenceId: post.id
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `"${post.item_name}" has been marked as Reunited by Campus Security.`,
+      item: updatedPost || { ...post, status: 'Reunited' }
+    });
+  } catch (err) {
+    console.error('Error marking item reunited by admin:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'Failed to mark item as reunited.' });
+  }
+});
 
 // 1. Admin overview (All items, reports, transactions, disputes, users)
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {

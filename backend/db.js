@@ -456,8 +456,24 @@ export const db = {
 
         const { data, error } = await query;
         if (error) throw error;
-        return (data || []).map((post) => ({
+        const posts = data || [];
+        let disputeByPost = {};
+        if (posts.length > 0) {
+          const postIds = posts.map((p) => p.id);
+          const { data: disputeRows } = await supabase
+            .from('dispute_reports')
+            .select('id, post_id, status, reason, resolution_notes, resolved_at, created_at')
+            .in('post_id', postIds)
+            .order('created_at', { ascending: false });
+          for (const d of disputeRows || []) {
+            if (!disputeByPost[d.post_id]) {
+              disputeByPost[d.post_id] = d;
+            }
+          }
+        }
+        return posts.map((post) => ({
           ...post,
+          dispute: disputeByPost[post.id] || null,
           photos: (post.photos || []).sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
         }));
       } catch (err) {
@@ -468,10 +484,26 @@ export const db = {
     // Local fallback
     const posts = await readLocalJson(FOUND_POSTS_FILE);
     const users = await this.getUsers();
+    const disputes = await readLocalJson(DISPUTES_FILE);
+    const disputeByPost = {};
+    for (const d of [...disputes].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))) {
+      if (d.post_id && !disputeByPost[d.post_id]) {
+        disputeByPost[d.post_id] = {
+          id: d.id,
+          post_id: d.post_id,
+          status: d.status,
+          reason: d.reason,
+          resolution_notes: d.resolution_notes,
+          resolved_at: d.resolved_at,
+          created_at: d.created_at
+        };
+      }
+    }
     let filtered = posts.map((post) => {
       const finder = users.find((u) => u.id === post.finder_id) || null;
       return {
         ...post,
+        dispute: disputeByPost[post.id] || null,
         finder: finder ? {
           id: finder.id,
           full_name: finder.full_name,
@@ -518,8 +550,15 @@ export const db = {
 
         if (error) throw error;
         if (!data) return null;
+        const { data: disputeRows } = await supabase
+          .from('dispute_reports')
+          .select('id, post_id, status, reason, resolution_notes, resolved_at, created_at')
+          .eq('post_id', id)
+          .order('created_at', { ascending: false })
+          .limit(1);
         return {
           ...data,
+          dispute: disputeRows?.[0] || null,
           photos: (data.photos || []).sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
         };
       } catch (err) {
@@ -809,40 +848,94 @@ export const db = {
     return null;
   },
 
+  async deleteFoundPost(id) {
+    if (supabase) {
+      try {
+        const { error } = await supabase
+          .from('found_item_posts')
+          .delete()
+          .eq('id', id);
+        if (error) throw error;
+        return { success: true, id };
+      } catch (err) {
+        console.error('[Supabase Error] deleteFoundPost failed:', err.message);
+        throw err;
+      }
+    }
+
+    const posts = await readLocalJson(FOUND_POSTS_FILE);
+    const filtered = posts.filter((p) => p.id !== id);
+    await writeLocalJson(FOUND_POSTS_FILE, filtered);
+    return { success: true, id };
+  },
+
+  async deleteLostReport(id) {
+    if (supabase) {
+      try {
+        const { error } = await supabase
+          .from('lost_item_reports')
+          .delete()
+          .eq('id', id);
+        if (error) throw error;
+        return { success: true, id };
+      } catch (err) {
+        console.error('[Supabase Error] deleteLostReport failed:', err.message);
+        throw err;
+      }
+    }
+
+    const reports = await readLocalJson(LOST_REPORTS_FILE);
+    const filtered = reports.filter((r) => r.id !== id);
+    await writeLocalJson(LOST_REPORTS_FILE, filtered);
+    return { success: true, id };
+  },
+
   // =========================================================================
   // AUTOMATED MATCHING ENGINE (SYS-SEEN-0002)
   // =========================================================================
   async runMatchingEngineForFoundPost(foundPost) {
     try {
-      // Find active lost reports with matching category
-      const activeLostReports = await this.getLostReports({ status: 'Active' });
-      for (const lostReport of activeLostReports) {
+      // Find all unresolved lost reports (both Active and previously Matched so late found posts still match)
+      const allLostReports = await this.getLostReports();
+      const candidateReports = allLostReports.filter(
+        (r) => r.status !== 'Resolved' && r.status !== 'Closed'
+      );
+      for (const lostReport of candidateReports) {
         if (lostReport.user_id === foundPost.finder_id) continue; // Don't match self
 
         const score = calculateItemMatchScore(foundPost, lostReport);
         if (score >= 40) {
           console.log(`[Matching Engine] 🎯 Match found! Found: "${foundPost.item_name}" <=> Lost: "${lostReport.item_name}" (Score: ${score})`);
 
-          // 1. Alert the owner of the lost report
-          await this.createNotification({
-            userId: lostReport.user_id,
-            title: `Potential Match: ${foundPost.item_name}`,
-            message: `A found item "${foundPost.item_name}" at "${foundPost.location_found}" matches your lost item report for "${lostReport.item_name}". Review details on SEENta!`,
-            type: 'MATCH',
-            referenceId: foundPost.id
-          });
+          const existingNotifs = await this.getNotifications(lostReport.user_id);
+          const alreadyNotified = existingNotifs.some(
+            (n) => n.type === 'MATCH' && n.reference_id === foundPost.id
+          );
 
-          // 2. Alert the finder of the found post
-          await this.createNotification({
-            userId: foundPost.finder_id,
-            title: `Matching Lost Report: ${lostReport.item_name}`,
-            message: `Your found item "${foundPost.item_name}" matches an active missing item report for "${lostReport.item_name}". The student has been alerted.`,
-            type: 'MATCH',
-            referenceId: lostReport.id
-          });
+          if (!alreadyNotified) {
+            // 1. Alert the owner of the lost report
+            await this.createNotification({
+              userId: lostReport.user_id,
+              title: `Potential Match: ${foundPost.item_name}`,
+              message: `A found item "${foundPost.item_name}" at "${foundPost.location_found}" matches your lost item report for "${lostReport.item_name}". Review details on SEENta!`,
+              type: 'MATCH',
+              referenceId: foundPost.id
+            });
 
-          // 3. Update lost report status to 'Matched'
-          await this.updateLostReportStatus(lostReport.id, 'Matched');
+            // 2. Alert the finder of the found post
+            await this.createNotification({
+              userId: foundPost.finder_id,
+              title: `Matching Lost Report: ${lostReport.item_name}`,
+              message: `Your found item "${foundPost.item_name}" matches an active missing item report for "${lostReport.item_name}". The student has been alerted.`,
+              type: 'MATCH',
+              referenceId: lostReport.id
+            });
+          }
+
+          // 3. Update lost report status to 'Matched' if still Active
+          if (lostReport.status === 'Active') {
+            await this.updateLostReportStatus(lostReport.id, 'Matched');
+          }
         }
       }
     } catch (err) {

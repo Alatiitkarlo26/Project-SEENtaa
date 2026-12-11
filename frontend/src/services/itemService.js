@@ -72,6 +72,16 @@ export const itemService = {
     return data.item;
   },
 
+  async deleteFoundPost(id) {
+    const res = await fetch(`${API_URL}/items/found/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    const data = await safeJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to delete found item post');
+    return data;
+  },
+
   // =========================================================================
   // LOST ITEM REPORTS (FR-SEEN-0002, UC-002)
   // =========================================================================
@@ -104,6 +114,16 @@ export const itemService = {
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to file lost item report');
     return data.item;
+  },
+
+  async deleteLostReport(id) {
+    const res = await fetch(`${API_URL}/items/lost/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    const data = await safeJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to delete lost item report');
+    return data;
   },
 
   // =========================================================================
@@ -336,6 +356,16 @@ export const itemService = {
     });
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to delete resolution picture proof');
+    return data;
+  },
+
+  async adminMarkItemReunited(postId) {
+    const res = await fetch(`${API_URL}/admin/items/found/${postId}/reunite`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    const data = await safeJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to mark item as reunited');
     return data;
   },
 

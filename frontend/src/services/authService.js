@@ -200,7 +200,9 @@ export const authService = {
    */
   async getAllUsers() {
     try {
-      const res = await fetch(`${API_URL}/users`);
+      const session = this.getCurrentUser();
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const res = await fetch(`${API_URL}/users`, { headers });
       if (res.ok) {
         const text = await res.text();
         return text ? JSON.parse(text) : [];

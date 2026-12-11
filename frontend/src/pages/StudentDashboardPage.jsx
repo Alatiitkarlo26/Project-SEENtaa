@@ -927,6 +927,24 @@ export default function StudentDashboardPage({ onNavigateToTab }) {
           setItemForDispute(item);
           setShowDisputeModal(true);
         }}
+        onDeleteItem={(item) => {
+          showConfirm({
+            title: 'Delete Found Item Post?',
+            message: `Are you sure you want to permanently delete "${item.item_name}"? This cannot be undone.`,
+            confirmText: 'Delete Post',
+            type: 'danger',
+            onConfirm: async () => {
+              try {
+                await itemService.deleteFoundPost(item.id);
+                setSelectedItemForDetail(null);
+                showToast('Found item post deleted.', 'success', 'Deleted');
+                loadData(true);
+              } catch (err) {
+                showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete post.', type: 'error' });
+              }
+            }
+          });
+        }}
       />
 
       {/* Proof of Ownership Claim Modal */}

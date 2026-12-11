@@ -308,6 +308,29 @@ export default function AdminDashboardPage({
     });
   };
 
+  // 1-Click Admin Mark Reunited (for items turned in directly to Campus Security / OSA)
+  const handleAdminReuniteItem = (post) => {
+    showConfirm({
+      title: 'Mark Item as Reunited?',
+      message: `Confirm that "${post.item_name}" was surrendered to Campus Security / OSA and verified as returned to its owner?`,
+      confirmText: 'Mark Reunited',
+      type: 'success',
+      onConfirm: async () => {
+        try {
+          await itemService.adminMarkItemReunited(post.id);
+          showToast(`"${post.item_name}" marked as Reunited.`, 'success', 'Item Reunited');
+          fetchOverview(true);
+        } catch (err) {
+          showAlert({
+            title: 'Update Failed',
+            message: err.message || 'Failed to mark item as reunited.',
+            type: 'error'
+          });
+        }
+      }
+    });
+  };
+
   // Open Contact User Modal
   const openContactModal = (target, item = null, defaultNotice = 'Administrative Inquiry') => {
     let actualTarget = target;
@@ -736,7 +759,7 @@ export default function AdminDashboardPage({
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             p.status === 'Reunited'
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                              : p.status === 'UnderReview'
+                              : (p.status === 'UnderReview' || (p.status === 'Disputed' && p.dispute?.status === 'UnderReview'))
                               ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                           }`}
@@ -747,6 +770,8 @@ export default function AdminDashboardPage({
                             ? 'Claim Under Review'
                             : p.status === 'CoordinatingHandover'
                             ? 'Coordinating Handover'
+                            : p.status === 'Disputed' && p.dispute?.status === 'UnderReview'
+                            ? 'Under Review (Admin)'
                             : p.status}
                         </span>
                       </div>
@@ -762,18 +787,31 @@ export default function AdminDashboardPage({
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-slate-400 font-mono">
                         {new Date(p.created_at).toLocaleDateString()}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => openContactModal(finderUser, p, 'Safe-Exchange Custody Verification')}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-theme hover:text-white text-slate-700 dark:text-slate-300 text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer"
-                      >
-                        <Mail className="w-3 h-3" />
-                        <span>Contact Finder</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {p.status !== 'Reunited' && (
+                          <button
+                            type="button"
+                            onClick={() => handleAdminReuniteItem(p)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer"
+                            title="1-click mark reunited (e.g. item turned in to Campus Security / OSA)"
+                          >
+                            <CheckCircle className="w-3 h-3" />
+                            <span>Mark Reunited</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openContactModal(finderUser, p, 'Safe-Exchange Custody Verification')}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-theme hover:text-white text-slate-700 dark:text-slate-300 text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <Mail className="w-3 h-3" />
+                          <span>Contact Finder</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

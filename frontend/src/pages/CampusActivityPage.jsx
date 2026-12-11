@@ -894,17 +894,42 @@ export default function CampusActivityPage({
                       )}
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-400 font-mono">
                         #{report.id?.slice(0, 8)}
                       </span>
-                      {report.status === 'Matched' ? (
-                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                          Match Available
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">Scanning for matches...</span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {report.status === 'Matched' ? (
+                          <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                            Match Available
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Scanning for matches...</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            showConfirm({
+                              title: 'Delete Lost Report?',
+                              message: `Are you sure you want to delete your lost report for "${report.item_name}"?`,
+                              confirmText: 'Delete Report',
+                              type: 'danger',
+                              onConfirm: async () => {
+                                try {
+                                  await itemService.deleteLostReport(report.id);
+                                  showToast('Lost item report deleted.', 'success', 'Deleted');
+                                  loadAllActivity(true);
+                                } catch (err) {
+                                  showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete report.', type: 'error' });
+                                }
+                              }
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 text-[11px] font-semibold transition cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </ScrollReveal>

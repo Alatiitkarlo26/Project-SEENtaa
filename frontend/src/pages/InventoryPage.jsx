@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { itemService } from '../services/itemService';
+import { useSystemDialog } from '../context/SystemDialogContext';
 import { ITEM_CATEGORIES } from '../constants/itemPresets';
 import ItemDetailModal from '../components/ItemDetailModal';
 import ProofOfOwnershipModal from '../components/ProofOfOwnershipModal';
@@ -25,8 +26,15 @@ function getItemStatusKey(status) {
   return 'available';
 }
 
-function getStatusBadge(status) {
+function getStatusBadge(status, dispute = null) {
   const key = getItemStatusKey(status);
+  if (key === 'disputed' && dispute?.status === 'UnderReview') {
+    return {
+      label: 'Under Review (Admin)',
+      className: 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80',
+      dotClass: 'bg-blue-500'
+    };
+  }
   switch (key) {
     case 'reunited':
       return {
@@ -62,6 +70,7 @@ export default function InventoryPage({
   targetStatus = null,
   dispatchKey = null
 }) {
+  const { showConfirm, showToast, showAlert } = useSystemDialog();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -401,7 +410,7 @@ export default function InventoryPage({
           >
             {filteredItems.map((item) => {
               const coverPhoto = item.photos?.[0]?.photo_url;
-              const badge = getStatusBadge(item.status);
+              const badge = getStatusBadge(item.status, item.dispute);
 
               return (
                 <div
@@ -454,6 +463,11 @@ export default function InventoryPage({
                           <Calendar className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                           <span>{item.date_found}</span>
                         </div>
+                        {item.dispute?.resolution_notes && (
+                          <p className="text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50/80 dark:bg-sky-950/40 px-2 py-1 rounded-lg border border-sky-200/60 dark:border-sky-800/60 line-clamp-1 mt-1.5">
+                            Admin Note: {item.dispute.resolution_notes}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -488,6 +502,24 @@ export default function InventoryPage({
           setSelectedItemForDetail(null);
           setItemForDispute(item);
           setShowDisputeModal(true);
+        }}
+        onDeleteItem={(item) => {
+          showConfirm({
+            title: 'Delete Found Item Post?',
+            message: `Are you sure you want to permanently delete "${item.item_name}"? This cannot be undone.`,
+            confirmText: 'Delete Post',
+            type: 'danger',
+            onConfirm: async () => {
+              try {
+                await itemService.deleteFoundPost(item.id);
+                setSelectedItemForDetail(null);
+                showToast('Found item post deleted.', 'success', 'Deleted');
+                loadItems(true);
+              } catch (err) {
+                showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete post.', type: 'error' });
+              }
+            }
+          });
         }}
       />
 
