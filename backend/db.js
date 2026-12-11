@@ -207,18 +207,10 @@ async function uploadBase64ToStorage(input, folder = 'found', id = Date.now()) {
 
 function calculateItemMatchScore(foundItem, lostItem) {
   if (!foundItem || !lostItem) return 0;
-  // Category match is mandatory
-  if (
-    !foundItem.category ||
-    !lostItem.category ||
-    foundItem.category.trim().toLowerCase() !== lostItem.category.trim().toLowerCase()
-  ) {
-    return 0;
-  }
 
-  let score = 40; // exact category match
+  let score = 0;
 
-  const stopWords = new Set(['a', 'an', 'the', 'my', 'in', 'on', 'at', 'for', 'with', 'and', 'or', 'lost', 'found', 'pup', 'binan', 'item']);
+  const stopWords = new Set(['a', 'an', 'the', 'my', 'in', 'on', 'at', 'for', 'with', 'and', 'or', 'lost', 'found', 'pup', 'binan', 'item', 'items', 'other']);
   const extractTokens = (str) => {
     return (str || '')
       .toLowerCase()
@@ -227,11 +219,37 @@ function calculateItemMatchScore(foundItem, lostItem) {
       .filter((w) => w.length > 2 && !stopWords.has(w));
   };
 
+  // Category overlap (exact or shared category words)
+  const catA = (foundItem.category || '').trim().toLowerCase();
+  const catB = (lostItem.category || '').trim().toLowerCase();
+  if (catA && catB) {
+    if (catA === catB) {
+      score += 40;
+    } else {
+      const catTokensA = extractTokens(catA);
+      const catTokensB = extractTokens(catB);
+      if (catTokensA.some((t) => catTokensB.includes(t))) {
+        score += 20;
+      }
+    }
+  }
+
+  // Item name token & substring overlap
   const tokensA = extractTokens(foundItem.item_name || foundItem.name);
   const tokensB = extractTokens(lostItem.item_name || lostItem.name);
-  const commonTokens = tokensA.filter((t) => tokensB.includes(t));
-  if (commonTokens.length > 0) {
-    score += Math.min(30, commonTokens.length * 15);
+  const commonNameTokens = tokensA.filter((t) =>
+    tokensB.some((b) => b === t || (b.length >= 3 && t.includes(b)) || (t.length >= 3 && b.includes(t)))
+  );
+  if (commonNameTokens.length > 0) {
+    score += Math.min(35, commonNameTokens.length * 20);
+  }
+
+  // Description keyword overlap
+  const descTokensA = extractTokens(foundItem.description);
+  const descTokensB = extractTokens(lostItem.description);
+  const commonDescTokens = descTokensA.filter((t) => descTokensB.includes(t));
+  if (commonDescTokens.length > 0) {
+    score += Math.min(20, commonDescTokens.length * 10);
   }
 
   // Color overlap
@@ -904,7 +922,7 @@ export const db = {
         if (lostReport.user_id === foundPost.finder_id) continue; // Don't match self
 
         const score = calculateItemMatchScore(foundPost, lostReport);
-        if (score >= 40) {
+        if (score >= 20) {
           console.log(`[Matching Engine] 🎯 Match found! Found: "${foundPost.item_name}" <=> Lost: "${lostReport.item_name}" (Score: ${score})`);
 
           const existingNotifs = await this.getNotifications(lostReport.user_id);
@@ -951,29 +969,38 @@ export const db = {
         if (foundPost.finder_id === lostReport.user_id) continue; // Don't match self
 
         const score = calculateItemMatchScore(foundPost, lostReport);
-        if (score >= 40) {
+        if (score >= 20) {
           console.log(`[Matching Engine] 🎯 Match found! Lost: "${lostReport.item_name}" <=> Found: "${foundPost.item_name}" (Score: ${score})`);
 
-          // 1. Alert the reporter of the lost report
-          await this.createNotification({
-            userId: lostReport.user_id,
-            title: `Match Discovered: ${foundPost.item_name}`,
-            message: `An item matching "${lostReport.item_name}" was found at "${foundPost.location_found}". Review the post to initiate a claim!`,
-            type: 'MATCH',
-            referenceId: foundPost.id
-          });
+          const existingNotifs = await this.getNotifications(lostReport.user_id);
+          const alreadyNotified = existingNotifs.some(
+            (n) => n.type === 'MATCH' && n.reference_id === foundPost.id
+          );
 
-          // 2. Alert the finder
-          await this.createNotification({
-            userId: foundPost.finder_id,
-            title: `Matching Missing Item Report Filed`,
-            message: `A new lost report for "${lostReport.item_name}" matches your found post "${foundPost.item_name}".`,
-            type: 'MATCH',
-            referenceId: lostReport.id
-          });
+          if (!alreadyNotified) {
+            // 1. Alert the reporter of the lost report
+            await this.createNotification({
+              userId: lostReport.user_id,
+              title: `Match Discovered: ${foundPost.item_name}`,
+              message: `An item matching "${lostReport.item_name}" was found at "${foundPost.location_found}". Review the post to initiate a claim!`,
+              type: 'MATCH',
+              referenceId: foundPost.id
+            });
+
+            // 2. Alert the finder
+            await this.createNotification({
+              userId: foundPost.finder_id,
+              title: `Matching Missing Item Report Filed`,
+              message: `A new lost report for "${lostReport.item_name}" matches your found post "${foundPost.item_name}".`,
+              type: 'MATCH',
+              referenceId: lostReport.id
+            });
+          }
 
           // 3. Mark lost report as 'Matched'
-          await this.updateLostReportStatus(lostReport.id, 'Matched');
+          if (lostReport.status === 'Active') {
+            await this.updateLostReportStatus(lostReport.id, 'Matched');
+          }
         }
       }
     } catch (err) {

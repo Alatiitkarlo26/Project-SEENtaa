@@ -258,7 +258,7 @@ export default function ItemDetailModal({ isOpen, onClose, item, onInitiateClaim
                 <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" /> You posted this item
                 </span>
-                {onDeleteItem && item.status !== 'Reunited' && item.status !== 'Disputed' && (
+                {onDeleteItem && (!item.status || item.status === 'AvailableForClaim' || item.status === 'Available') && (
                   <button
                     type="button"
                     onClick={() => onDeleteItem(item)}

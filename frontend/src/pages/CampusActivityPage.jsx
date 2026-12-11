@@ -895,10 +895,7 @@ export default function CampusActivityPage({
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-400 font-mono">
-                        #{report.id?.slice(0, 8)}
-                      </span>
-                      <div className="flex items-center gap-2">
+                      <div>
                         {report.status === 'Matched' ? (
                           <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
                             Match Available
@@ -906,30 +903,30 @@ export default function CampusActivityPage({
                         ) : (
                           <span className="text-[11px] text-slate-400">Scanning for matches...</span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            showConfirm({
-                              title: 'Delete Lost Report?',
-                              message: `Are you sure you want to delete your lost report for "${report.item_name}"?`,
-                              confirmText: 'Delete Report',
-                              type: 'danger',
-                              onConfirm: async () => {
-                                try {
-                                  await itemService.deleteLostReport(report.id);
-                                  showToast('Lost item report deleted.', 'success', 'Deleted');
-                                  loadAllActivity(true);
-                                } catch (err) {
-                                  showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete report.', type: 'error' });
-                                }
-                              }
-                            });
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 text-[11px] font-semibold transition cursor-pointer"
-                        >
-                          Delete
-                        </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          showConfirm({
+                            title: 'Delete Lost Report?',
+                            message: `Are you sure you want to delete your lost report for "${report.item_name}"?`,
+                            confirmText: 'Delete Report',
+                            type: 'danger',
+                            onConfirm: async () => {
+                              try {
+                                await itemService.deleteLostReport(report.id);
+                                showToast('Lost item report deleted.', 'success', 'Deleted');
+                                loadData(true);
+                              } catch (err) {
+                                showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete report.', type: 'error' });
+                              }
+                            }
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 text-[11px] font-semibold transition cursor-pointer"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                 </ScrollReveal>
@@ -1021,10 +1018,35 @@ export default function CampusActivityPage({
                           </div>
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400 font-mono">
-                            #{item.id?.slice(0, 8)}
-                          </span>
+                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                          {(!item.status || item.status === 'AvailableForClaim' || item.status === 'Available') ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                showConfirm({
+                                  title: 'Delete Found Item Post?',
+                                  message: `Are you sure you want to permanently delete "${item.item_name}"?`,
+                                  confirmText: 'Delete Post',
+                                  type: 'danger',
+                                  onConfirm: async () => {
+                                    try {
+                                      await itemService.deleteFoundPost(item.id);
+                                      showToast('Found item post deleted.', 'success', 'Deleted');
+                                      loadData(true);
+                                    } catch (err) {
+                                      showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete post.', type: 'error' });
+                                    }
+                                  }
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          ) : (
+                            <span />
+                          )}
                           <span className="text-xs font-medium text-theme flex items-center gap-0.5 group-hover:gap-1.5 transition-all duration-200">
                             Manage Post
                             <ArrowRight className="w-3 h-3" />
@@ -1069,6 +1091,24 @@ export default function CampusActivityPage({
           setSelectedItemForDetail(null);
           setItemForDispute(item);
           setShowDisputeModal(true);
+        }}
+        onDeleteItem={(item) => {
+          showConfirm({
+            title: 'Delete Found Item Post?',
+            message: `Are you sure you want to permanently delete "${item.item_name}"?`,
+            confirmText: 'Delete Post',
+            type: 'danger',
+            onConfirm: async () => {
+              try {
+                await itemService.deleteFoundPost(item.id);
+                setSelectedItemForDetail(null);
+                showToast('Found item post deleted.', 'success', 'Deleted');
+                loadData(true);
+              } catch (err) {
+                showAlert({ title: 'Delete Failed', message: err.message || 'Failed to delete post.', type: 'error' });
+              }
+            }
+          });
         }}
       />
 

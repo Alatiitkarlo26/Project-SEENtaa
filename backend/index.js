@@ -1011,10 +1011,11 @@ app.delete('/api/items/found/:id', requireAuth, async (req, res) => {
         error: 'Forbidden: Only the original poster can delete this found item listing.'
       });
     }
-    if (post.status === 'Reunited' || post.status === 'Disputed') {
+    const isAvailable = !post.status || post.status === 'AvailableForClaim' || post.status === 'Available';
+    if (!isAvailable) {
       return res.status(400).json({
         success: false,
-        error: `Cannot delete an item with status "${post.status}". Completed and disputed records are immutable.`
+        error: `Cannot delete an item with status "${post.status}". Only items that are Available for Claim can be deleted.`
       });
     }
 
