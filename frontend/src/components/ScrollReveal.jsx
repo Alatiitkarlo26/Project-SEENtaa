@@ -44,13 +44,18 @@ export default function ScrollReveal({
       },
       {
         threshold,
-        rootMargin: '0px 0px -30px 0px' // Triggers slightly before element reaches bottom of viewport
+        rootMargin: '80px 0px 80px 0px'
       }
     );
 
     observer.observe(node);
 
+    const fallbackTimer = setTimeout(() => {
+      setIsVisible(true);
+    }, 600);
+
     return () => {
+      clearTimeout(fallbackTimer);
       observer.disconnect();
     };
   }, [isVisible, threshold]);

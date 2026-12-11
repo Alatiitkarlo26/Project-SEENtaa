@@ -101,6 +101,8 @@ export default function Navbar({ activeTab, setActiveTab }) {
       setActiveNav('about-us');
     } else if (activeTab === 'privacy-terms') {
       setActiveNav('privacy-terms');
+    } else if (activeTab === 'not-found') {
+      setActiveNav('');
     } else {
       setActiveNav('home');
     }
@@ -468,7 +470,7 @@ export default function Navbar({ activeTab, setActiveTab }) {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="sm:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 animate-fadeIn">
+          <div className="xl:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 animate-fadeIn">
             <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700">
               <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
                 {user?.role === 'admin' ? 'Campus Administrator' : user?.fullName}

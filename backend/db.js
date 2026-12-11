@@ -1000,6 +1000,7 @@ export const db = {
           // 3. Mark lost report as 'Matched'
           if (lostReport.status === 'Active') {
             await this.updateLostReportStatus(lostReport.id, 'Matched');
+            lostReport.status = 'Matched';
           }
         }
       }

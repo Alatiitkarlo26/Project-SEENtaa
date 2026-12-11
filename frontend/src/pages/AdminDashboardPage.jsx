@@ -468,7 +468,7 @@ export default function AdminDashboardPage({
       </ScrollReveal>
 
       {/* Tab Navigation */}
-      <div className="flex items-center border-b border-slate-200 dark:border-slate-800 mb-6 overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap xl:flex-nowrap items-center gap-y-1 border-b border-slate-200 dark:border-slate-800 mb-6 overflow-x-auto no-scrollbar">
         {[
           { key: 'disputes', label: 'Disputes & Arbitration Desk', count: disputes.length },
           { key: 'items', label: 'All Found Items', count: foundPosts.length },

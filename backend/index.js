@@ -1036,6 +1036,13 @@ app.get('/api/items/lost', async (req, res) => {
   try {
     const { category, search, status, userId } = req.query;
     const reports = await db.getLostReports({ category, search, status, userId });
+    if (userId) {
+      for (const r of reports) {
+        if (r.status === 'Active') {
+          await db.runMatchingEngineForLostReport(r);
+        }
+      }
+    }
     res.json({ success: true, count: reports.length, items: reports });
   } catch (err) {
     console.error('Error fetching lost item reports:', err.message);

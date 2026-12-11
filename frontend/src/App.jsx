@@ -108,6 +108,13 @@ function MainContent() {
       return { tab: 'about-us' };
     }
 
+    if (
+      (pathname && pathname !== '/' && pathname !== '/index.html') ||
+      (hashRoute && hashRoute !== 'home' && hashRoute !== 'dashboard')
+    ) {
+      return { tab: 'not-found' };
+    }
+
     return null;
   };
 

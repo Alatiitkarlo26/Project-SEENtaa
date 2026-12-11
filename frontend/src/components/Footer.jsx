@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import TermsPrivacyModal from './TermsPrivacyModal';
-import ScrollReveal from './ScrollReveal';
 import { MapPin } from 'lucide-react';
 
 export default function Footer({ onNavigateToTab }) {
@@ -22,8 +21,7 @@ export default function Footer({ onNavigateToTab }) {
   return (
     <>
       <footer className="bg-slate-200/70 dark:bg-black text-slate-600 dark:text-slate-400 border-t border-slate-300/70 dark:border-slate-800 text-xs mt-auto transition-colors duration-200">
-        <ScrollReveal threshold={0.04} yOffset={14}>
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-6">
             {/* Apple-style Footnote Disclosures */}
             <div className="pb-4 space-y-1 text-[11px] text-slate-500 dark:text-slate-500 leading-normal border-b border-slate-300/70 dark:border-slate-800/80">
             <p>
@@ -145,8 +143,7 @@ export default function Footer({ onNavigateToTab }) {
             </div>
           </div>
         </div>
-      </ScrollReveal>
-    </footer>
+      </footer>
 
       {/* Terms & Privacy Modal */}
       <TermsPrivacyModal
