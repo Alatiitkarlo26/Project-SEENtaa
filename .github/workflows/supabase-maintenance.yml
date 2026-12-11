@@ -8,6 +8,8 @@ on:
 jobs:
   health-and-backup:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Ping live Render /api/status endpoint
         run: |
@@ -17,14 +19,14 @@ jobs:
           test "$STATUS_CODE" = "200"
 
       - name: Optional Supabase PostgreSQL Backup (when SUPABASE_DB_URL secret is set)
-        if: ${{ secrets.SUPABASE_DB_URL != '' }}
+        if: env.SUPABASE_DB_URL != ''
         run: |
           sudo apt-get update && sudo apt-get install -y postgresql-client
-          pg_dump "${{ secrets.SUPABASE_DB_URL }}" --no-owner --no-privileges -f seenta_backup.sql
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges -f seenta_backup.sql
           gzip seenta_backup.sql
 
       - name: Upload compressed backup artifact (7-day retention)
-        if: ${{ secrets.SUPABASE_DB_URL != '' }}
+        if: env.SUPABASE_DB_URL != ''
         uses: actions/upload-artifact@v4
         with:
           name: seenta-supabase-backup-${{ github.run_number }}
