@@ -274,9 +274,9 @@ export default function ItemDetailModal({ isOpen, onClose, item, onInitiateClaim
             ) : item.status === 'Reunited' ? (
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  Item Returned
+                  {item.dispute ? 'Item Returned (Arbitrated)' : 'Item Returned'}
                 </span>
-                {onReportDispute && (
+                {onReportDispute && !item.dispute && (
                   <button
                     type="button"
                     onClick={() => onReportDispute(item)}

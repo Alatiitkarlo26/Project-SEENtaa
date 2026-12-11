@@ -1584,6 +1584,17 @@ app.post('/api/disputes', requireAuth, actionRouteLimiter, async (req, res) => {
       });
     }
 
+    const existingPost = await db.getFoundPostById(actualPostId);
+    if (!existingPost) {
+      return res.status(404).json({ success: false, error: 'Found item post not found.' });
+    }
+    if (existingPost.status === 'Disputed' || existingPost.dispute) {
+      return res.status(400).json({
+        success: false,
+        error: 'This item has already been disputed or arbitrated by Campus Security and cannot be disputed again.'
+      });
+    }
+
     const dispute = await db.createDispute({
       transactionId: actualTxId,
       postId: actualPostId,
